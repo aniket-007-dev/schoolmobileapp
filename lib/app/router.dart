@@ -9,6 +9,7 @@ import 'package:school_erp_app/app/routes.dart';
 import 'package:school_erp_app/core/session/auth_session_cubit.dart';
 import 'package:school_erp_app/core/session/auth_session_state.dart';
 import 'package:school_erp_app/features/auth/pages/login_page.dart';
+import 'package:school_erp_app/features/auth/pages/school_onboarding_page.dart';
 import 'package:school_erp_app/features/certificates/pages/certificates_page.dart';
 import 'package:school_erp_app/features/home/pages/home_page.dart';
 import 'package:school_erp_app/features/leaves/pages/apply_leave_page.dart';
@@ -27,9 +28,14 @@ GoRouter buildRouter(AuthSessionCubit auth) {
   return GoRouter(
     initialLocation: AppRoutes.splash,
     refreshListenable: _StreamListenable(auth.stream),
-    redirect: (context, state) => authRedirect(auth.state.status, state.matchedLocation),
+    redirect: (context, state) => authRedirect(
+          auth.state.status,
+          state.matchedLocation,
+          hasSchoolCode: auth.state.hasSchoolCode,
+        ),
     routes: [
       GoRoute(path: AppRoutes.splash, builder: (_, _) => const _SplashPage()),
+      GoRoute(path: AppRoutes.onboarding, builder: (_, _) => const SchoolOnboardingPage()),
       GoRoute(path: AppRoutes.login, builder: (_, _) => const LoginPage()),
       GoRoute(path: AppRoutes.attendance,
         redirect: (_, _) => auth.state.profile?.isEmployee == true ? null : AppRoutes.home,
@@ -98,15 +104,25 @@ GoRouter buildRouter(AuthSessionCubit auth) {
 }
 
 /// Pure, so it can be unit tested without building any screen.
-String? authRedirect(AuthStatus status, String location) {
+String? authRedirect(
+  AuthStatus status,
+  String location, {
+  bool hasSchoolCode = true,
+}) {
   final onLoginPage = location == AppRoutes.login;
+  final onOnboardingPage = location == AppRoutes.onboarding;
   switch (status) {
     case AuthStatus.unknown:
       return location == AppRoutes.splash ? null : AppRoutes.splash;
     case AuthStatus.unauthenticated:
+      if (!hasSchoolCode) {
+        return onOnboardingPage ? null : AppRoutes.onboarding;
+      }
       return onLoginPage ? null : AppRoutes.login;
     case AuthStatus.authenticated:
-      return onLoginPage || location == AppRoutes.splash ? AppRoutes.home : null;
+      return onLoginPage || onOnboardingPage || location == AppRoutes.splash
+          ? AppRoutes.home
+          : null;
   }
 }
 

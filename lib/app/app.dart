@@ -12,6 +12,7 @@ import 'package:school_erp_app/app/router.dart';
 import 'package:school_erp_app/core/config/app_config.dart';
 import 'package:school_erp_app/core/network/api_client.dart';
 import 'package:school_erp_app/core/session/auth_session_cubit.dart';
+import 'package:school_erp_app/core/session/auth_session_state.dart';
 import 'package:school_erp_app/core/storage/session_store.dart';
 import 'package:school_erp_app/core/theme/app_theme.dart';
 import 'package:school_erp_app/features/auth/repository/auth_repository.dart';
@@ -80,13 +81,19 @@ class _SchoolErpAppState extends State<SchoolErpApp> {
       ],
       child: MultiBlocProvider(
         providers: [BlocProvider.value(value: _authCubit)],
-        child: MaterialApp.router(
-          title: AppConfig.appName,
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.light,
-          darkTheme: AppTheme.dark,
-          themeMode: ThemeMode.system,
-          routerConfig: _router,
+        child: BlocBuilder<AuthSessionCubit, AuthSessionState>(
+          buildWhen: (prev, next) => prev.activeSchoolTheme != next.activeSchoolTheme,
+          builder: (context, authState) {
+            final schoolTheme = authState.activeSchoolTheme;
+            return MaterialApp.router(
+              title: AppConfig.appName,
+              debugShowCheckedModeBanner: false,
+              theme: AppTheme.lightFor(schoolTheme),
+              darkTheme: AppTheme.darkFor(schoolTheme),
+              themeMode: ThemeMode.system,
+              routerConfig: _router,
+            );
+          },
         ),
       ),
     );

@@ -1,4 +1,3 @@
-import 'package:school_erp_app/features/employee_attendance/pages/attendance_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -7,12 +6,18 @@ import 'package:school_erp_app/core/config/access_modules.dart';
 import 'package:school_erp_app/core/session/auth_session_cubit.dart';
 import 'package:school_erp_app/core/widgets/swipe_up_back_bar.dart';
 import 'package:school_erp_app/features/auth/data/user_profile.dart';
+import 'package:school_erp_app/features/employee_attendance/pages/attendance_page.dart';
 import 'package:school_erp_app/features/home/widgets/access_profile_sheet.dart';
 import 'package:school_erp_app/features/home/widgets/module_grid_card.dart';
 import 'package:school_erp_app/features/home/widgets/portal_drawer.dart';
 
-/// Landing screen after sign in. Displays a branded header, sidebar navigation drawer,
-/// search bar, compact role/permission summary, and a 3-column grid of permitted modules.
+enum _HomeMode { dashboard, modules }
+
+enum _WorkflowFilter { all, todo, ongoing, pending }
+
+/// Landing portal screen after sign in.
+/// Starts on the Dashboard view (tasks & active workflows), and tapping the Home button
+/// in the bottom bar switches to the full All Modules grid & search workspace.
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -24,6 +29,8 @@ class _HomePageState extends State<HomePage> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final TextEditingController _searchController = TextEditingController();
 
+  _HomeMode _mode = _HomeMode.dashboard;
+  _WorkflowFilter _workflowFilter = _WorkflowFilter.all;
   bool _refreshing = false;
   String? _selectedGroupKey;
   String _searchQuery = '';
@@ -153,18 +160,182 @@ class _HomePageState extends State<HomePage> {
     return null;
   }
 
+  List<_WorkflowTask> _buildWorkflows(
+    List<AccessModuleGroup> groups,
+    UserProfile profile,
+  ) {
+    final items = <_WorkflowTask>[];
+
+    void addIfPresent(
+      String key, {
+      required String title,
+      required String subtitle,
+      required String statusLabel,
+      required _WorkflowFilter category,
+      required Color pillBg,
+      required Color pillFg,
+      required Color iconBg,
+      required Color iconFg,
+    }) {
+      final entry = _findByKey(groups, key);
+      if (entry == null) return;
+      items.add(
+        _WorkflowTask(
+          title: title,
+          subtitle: subtitle,
+          statusLabel: statusLabel,
+          category: category,
+          icon: entry.item.icon,
+          pillBg: pillBg,
+          pillFg: pillFg,
+          iconBg: iconBg,
+          iconFg: iconFg,
+          onTap: () => _openModule(context, entry.group, entry.item, profile),
+        ),
+      );
+    }
+
+    addIfPresent(
+      'leave-requests',
+      title: 'Leave Requests',
+      subtitle: 'Review & approve team applications',
+      statusLabel: 'In Progress',
+      category: _WorkflowFilter.pending,
+      pillBg: const Color(0xFFFDEEE0),
+      pillFg: const Color(0xFF9C5123),
+      iconBg: const Color(0xFFEDE8FA),
+      iconFg: const Color(0xFF523593),
+    );
+    addIfPresent(
+      'employee-attendance',
+      title: 'Staff Attendance',
+      subtitle: 'Daily shift punch & check-in',
+      statusLabel: 'Ongoing',
+      category: _WorkflowFilter.ongoing,
+      pillBg: const Color(0xFFDDF1E4),
+      pillFg: const Color(0xFF1D6242),
+      iconBg: const Color(0xFFE6F3EA),
+      iconFg: const Color(0xFF1D6242),
+    );
+    addIfPresent(
+      'admissions',
+      title: 'Admissions Review',
+      subtitle: 'Applications & enrollment stages',
+      statusLabel: 'To Do',
+      category: _WorkflowFilter.todo,
+      pillBg: const Color(0xFFE8F1FD),
+      pillFg: const Color(0xFF245494),
+      iconBg: const Color(0xFFFCE9F0),
+      iconFg: const Color(0xFF8D3256),
+    );
+    addIfPresent(
+      'timetable',
+      title: 'Class Timetable',
+      subtitle: profile.isStudent ? 'Your daily class schedule' : 'Assigned teaching periods',
+      statusLabel: 'Ongoing',
+      category: _WorkflowFilter.ongoing,
+      pillBg: const Color(0xFFDDF1E4),
+      pillFg: const Color(0xFF1D6242),
+      iconBg: const Color(0xFFE8F1FD),
+      iconFg: const Color(0xFF245494),
+    );
+    addIfPresent(
+      'homework',
+      title: 'Homework',
+      subtitle: profile.isStudent ? 'Assignments due & submissions' : 'Publish & grade class work',
+      statusLabel: 'To Do',
+      category: _WorkflowFilter.todo,
+      pillBg: const Color(0xFFE8F1FD),
+      pillFg: const Color(0xFF245494),
+      iconBg: const Color(0xFFFDEEE0),
+      iconFg: const Color(0xFF9C5123),
+    );
+    addIfPresent(
+      'teaching-materials',
+      title: 'Teaching Materials',
+      subtitle: profile.isStudent ? 'Notes & files for your class' : 'Upload period study files',
+      statusLabel: 'Ongoing',
+      category: _WorkflowFilter.ongoing,
+      pillBg: const Color(0xFFDDF1E4),
+      pillFg: const Color(0xFF1D6242),
+      iconBg: const Color(0xFFE6F3EA),
+      iconFg: const Color(0xFF1D6242),
+    );
+    addIfPresent(
+      'my-fees',
+      title: 'My Fees & Payment',
+      subtitle: 'Monthly installments & receipts',
+      statusLabel: 'Pending',
+      category: _WorkflowFilter.pending,
+      pillBg: const Color(0xFFFDEEE0),
+      pillFg: const Color(0xFF9C5123),
+      iconBg: const Color(0xFFFCE9F0),
+      iconFg: const Color(0xFF8D3256),
+    );
+    addIfPresent(
+      'leave-apply',
+      title: 'Apply Leave',
+      subtitle: 'Submit time-off request',
+      statusLabel: 'To Do',
+      category: _WorkflowFilter.todo,
+      pillBg: const Color(0xFFE8F1FD),
+      pillFg: const Color(0xFF245494),
+      iconBg: const Color(0xFFDDF1E4),
+      iconFg: const Color(0xFF1D6242),
+    );
+    addIfPresent(
+      'leave-holidays',
+      title: 'School Holidays',
+      subtitle: 'Official academic holiday calendar',
+      statusLabel: 'Ongoing',
+      category: _WorkflowFilter.ongoing,
+      pillBg: const Color(0xFFDDF1E4),
+      pillFg: const Color(0xFF1D6242),
+      iconBg: const Color(0xFFEDE8FA),
+      iconFg: const Color(0xFF523593),
+    );
+    addIfPresent(
+      'certificates',
+      title: 'Certificates',
+      subtitle: 'Drafts, issue & guardian requests',
+      statusLabel: 'Pending',
+      category: _WorkflowFilter.pending,
+      pillBg: const Color(0xFFFDEEE0),
+      pillFg: const Color(0xFF9C5123),
+      iconBg: const Color(0xFFEDE8FA),
+      iconFg: const Color(0xFF523593),
+    );
+    addIfPresent(
+      'library',
+      title: 'Library Desk',
+      subtitle: 'Scan checkout, catalog & returns',
+      statusLabel: 'Ongoing',
+      category: _WorkflowFilter.ongoing,
+      pillBg: const Color(0xFFDDF1E4),
+      pillFg: const Color(0xFF1D6242),
+      iconBg: const Color(0xFFE8F1FD),
+      iconFg: const Color(0xFF245494),
+    );
+
+    return items;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final profile = context.select((AuthSessionCubit cubit) => cubit.state.profile);
+    final savedSchoolCode = context.select((AuthSessionCubit cubit) => cubit.state.schoolCode);
 
     if (profile == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
+    final displaySchoolCode =
+        profile.schoolCode.isNotEmpty ? profile.schoolCode : savedSchoolCode;
     final groups = filterAccessModules(profile);
-    final activeGroupKey = groups.any((g) => g.key == _selectedGroupKey) ? _selectedGroupKey : null;
+    final activeGroupKey =
+        groups.any((g) => g.key == _selectedGroupKey) ? _selectedGroupKey : null;
     final activeGroup = activeGroupKey == null
         ? null
         : groups.firstWhere((g) => g.key == activeGroupKey);
@@ -183,19 +354,11 @@ class _HomePageState extends State<HomePage> {
           entry.group.label.toLowerCase().contains(term);
     }).toList(growable: false);
 
-    final timetableEntry = _findByKey(groups, 'timetable');
+    final workflows = _buildWorkflows(groups, profile);
     final leaveShortcut = _findByKey(groups, 'leave-history') ??
         _findByKey(groups, 'leave-apply') ??
-        _findByKey(groups, 'leave-requests');
-
-    final hintExamples = allEntries.take(3).map((e) => e.item.label).join(', ');
-    final searchHint = hintExamples.isEmpty
-        ? 'Search modules'
-        : 'Search ${allEntries.length} modules ($hintExamples...)';
-
-    final sectionTitle = term.isNotEmpty
-        ? 'Search Results'
-        : (activeGroup?.label ?? 'All Modules');
+        _findByKey(groups, 'leave-requests') ??
+        _findByKey(groups, 'leave-holidays');
 
     return Scaffold(
       key: _scaffoldKey,
@@ -203,190 +366,54 @@ class _HomePageState extends State<HomePage> {
         profile: profile,
         groups: groups,
         selectedGroupKey: activeGroupKey,
-        onSelectGroup: (key) => setState(() => _selectedGroupKey = key),
+        onSelectGroup: (key) => setState(() {
+          _selectedGroupKey = key;
+          _mode = _HomeMode.modules;
+        }),
         onOpenItem: (group, item) => _openModule(context, group, item, profile),
         onSignOut: () => context.read<AuthSessionCubit>().signOut(),
       ),
-      body: Column(
-        children: [
-          _HomeTopBar(
-            profile: profile,
-            refreshing: _refreshing,
-            onMenuTap: () => _scaffoldKey.currentState?.openDrawer(),
-            onRefreshTap: _refresh,
-          ),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: _refresh,
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
-                children: [
-                  TextField(
-                    controller: _searchController,
-                    onChanged: (value) => setState(() => _searchQuery = value),
-                    textInputAction: TextInputAction.search,
-                    decoration: InputDecoration(
-                      hintText: searchHint,
-                      prefixIcon: const Icon(Icons.search, size: 20),
-                      suffixIcon: _searchQuery.isNotEmpty
-                          ? IconButton(
-                              tooltip: 'Clear search',
-                              icon: const Icon(Icons.close, size: 18),
-                              onPressed: () {
-                                _searchController.clear();
-                                setState(() => _searchQuery = '');
-                              },
-                            )
-                          : null,
-                      filled: true,
-                      fillColor: colors.surface,
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(28),
-                        borderSide: BorderSide(color: colors.outlineVariant),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(28),
-                        borderSide: BorderSide(color: colors.outlineVariant),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  if (profile.isEmployee && term.isEmpty && activeGroup == null) ...[
-                    EmployeePunchCard(key: ValueKey(profile.employeeId)),
-                    const SizedBox(height: 12),
-                  ],
-                  _CompactRoleCard(
-                    profile: profile,
-                    onTap: () => _openProfileSheet(profile),
-                  ),
-                  if ((profile.academicSession != null || profile.isStudent || profile.isTeacher) &&
-                      term.isEmpty &&
-                      activeGroup == null) ...[
-                    const SizedBox(height: 10),
-                    _AcademicSessionCard(
-                      profile: profile,
-                      onTap: () => context.push(AppRoutes.academics),
-                    ),
-                  ],
-                  if (profile.isStudent && term.isEmpty && activeGroup == null) ...[
-                    const SizedBox(height: 10),
-                    _MyFeesQuickCard(
-                      onTap: () => context.push(AppRoutes.myFees),
-                    ),
-                  ],
-                  const SizedBox(height: 18),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          sectionTitle,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      if (activeGroupKey != null) ...[
-                        TextButton(
-                          onPressed: () => setState(() => _selectedGroupKey = null),
-                          style: TextButton.styleFrom(
-                            visualDensity: VisualDensity.compact,
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                          ),
-                          child: const Text('Show all'),
-                        ),
-                        const SizedBox(width: 4),
-                      ],
-                      Text(
-                        '${filteredEntries.length} modules',
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  if (allEntries.isEmpty)
-                    _EmptyAccessCard(
-                      refreshing: _refreshing,
-                      onRefresh: _refresh,
-                    )
-                  else if (filteredEntries.isEmpty)
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Column(
-                          children: [
-                            Icon(Icons.search_off, size: 32, color: colors.onSurfaceVariant),
-                            const SizedBox(height: 8),
-                            Text(
-                              'No modules match "$_searchQuery"',
-                              style: theme.textTheme.titleSmall,
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 8),
-                            OutlinedButton(
-                              onPressed: () {
-                                _searchController.clear();
-                                setState(() {
-                                  _searchQuery = '';
-                                  _selectedGroupKey = null;
-                                });
-                              },
-                              child: const Text('Reset Filters'),
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
-                  else
-                    GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: filteredEntries.length,
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 3,
-                        mainAxisSpacing: 10,
-                        crossAxisSpacing: 10,
-                        childAspectRatio: 0.92,
-                      ),
-                      itemBuilder: (context, index) {
-                        final entry = filteredEntries[index];
-                        return ModuleGridCard(
-                          entry: entry,
-                          onTap: () => _openModule(context, entry.group, entry.item, profile),
-                        );
-                      },
-                    ),
-                ],
+      body: SafeArea(
+        bottom: false,
+        child: _mode == _HomeMode.dashboard
+            ? _buildDashboardBody(
+                context,
+                theme,
+                colors,
+                profile,
+                displaySchoolCode,
+                allEntries,
+                workflows,
+              )
+            : _buildModulesBody(
+                context,
+                theme,
+                colors,
+                profile,
+                displaySchoolCode,
+                activeGroupKey,
+                activeGroup,
+                allEntries,
+                filteredEntries,
               ),
-            ),
-          ),
-        ],
       ),
       bottomNavigationBar: _HomeBottomBar(
-        hasTimetable: timetableEntry != null,
-        hasAcademicsShortcut: timetableEntry == null && (profile.isStudent || profile.isTeacher),
+        isModulesTab: _mode == _HomeMode.modules,
         hasLeave: leaveShortcut != null,
         hasMyFeesShortcut: profile.isStudent,
         onBackDrag: _handleTaskbarBack,
         onHomeTap: () {
+          setState(() {
+            _mode = _HomeMode.modules;
+          });
+        },
+        onDashboardTap: () {
           _searchController.clear();
           setState(() {
+            _mode = _HomeMode.dashboard;
             _selectedGroupKey = null;
             _searchQuery = '';
           });
-        },
-        onSecondaryTap: () {
-          if (timetableEntry != null) {
-            _openModule(context, timetableEntry.group, timetableEntry.item, profile);
-          } else if (profile.isStudent || profile.isTeacher) {
-            context.push(AppRoutes.academics);
-          } else {
-            _scaffoldKey.currentState?.openDrawer();
-          }
         },
         onLeaveTap: leaveShortcut == null
             ? null
@@ -396,17 +423,559 @@ class _HomePageState extends State<HomePage> {
       ),
     );
   }
+
+  Widget _buildDashboardBody(
+    BuildContext context,
+    ThemeData theme,
+    ColorScheme colors,
+    UserProfile profile,
+    String schoolCode,
+    List<ModuleEntry> allEntries,
+    List<_WorkflowTask> workflows,
+  ) {
+    final isDark = theme.brightness == Brightness.dark;
+    final displayName = profile.fullName.isEmpty ? profile.email : profile.fullName;
+    final roleTitle = profile.roles.isNotEmpty
+        ? profile.roles.first.name
+        : (profile.designation.isNotEmpty ? profile.designation : 'Member');
+    final locationName = profile.locations.isNotEmpty ? profile.locations.first.name : 'Main';
+
+    final todoCount = workflows.where((w) => w.category == _WorkflowFilter.todo).length;
+    final ongoingCount = workflows.where((w) => w.category == _WorkflowFilter.ongoing).length;
+    final pendingCount = workflows.where((w) => w.category == _WorkflowFilter.pending).length;
+    final visibleWorkflows = _workflowFilter == _WorkflowFilter.all
+        ? workflows
+        : workflows.where((w) => w.category == _workflowFilter).toList(growable: false);
+
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 20,
+                backgroundColor: colors.primaryContainer,
+                foregroundColor: colors.onPrimaryContainer,
+                child: Text(
+                  profile.initials,
+                  style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '$roleTitle · $locationName',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 3),
+                    Container(
+                      height: 3,
+                      width: 68,
+                      decoration: BoxDecoration(
+                        color: colors.primaryContainer,
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (schoolCode.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: isDark ? colors.surfaceContainerHigh : Colors.white,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.6)),
+                  ),
+                  child: Text(
+                    schoolCode,
+                    style: theme.textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Text(
+            'Ready for Today\'s Tasks?',
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.3,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Jump into your campus workflows and class schedules ($displayName)',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+          ),
+          const SizedBox(height: 16),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final entry in [
+                  (_WorkflowFilter.all, 'All'),
+                  (_WorkflowFilter.todo, 'To Do'),
+                  (_WorkflowFilter.ongoing, 'Ongoing'),
+                  (_WorkflowFilter.pending, 'Pending'),
+                ]) ...[
+                  ChoiceChip(
+                    label: Text(entry.$2),
+                    selected: _workflowFilter == entry.$1,
+                    showCheckmark: false,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                    onSelected: (_) => setState(() => _workflowFilter = entry.$1),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: _DashboardPastelCard(
+                  background: colors.primaryContainer,
+                  icon: Icons.check_circle_outline,
+                  label: 'To Do Workflows',
+                  value: '$todoCount Tasks',
+                  onTap: () => setState(() => _workflowFilter = _WorkflowFilter.todo),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _DashboardPastelCard(
+                  background: colors.secondaryContainer,
+                  icon: Icons.schedule_outlined,
+                  label: 'Ongoing Schedules',
+                  value: '$ongoingCount Active',
+                  onTap: () => setState(() => _workflowFilter = _WorkflowFilter.ongoing),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _DashboardPastelCard(
+                  background: colors.tertiaryContainer,
+                  icon: Icons.apps_rounded,
+                  label: 'All Modules',
+                  value: '${allEntries.length}',
+                  onTap: () => setState(() => _mode = _HomeMode.modules),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _DashboardPastelCard(
+                  background: Color.lerp(colors.primaryContainer, colors.secondaryContainer, 0.5)!,
+                  icon: Icons.event_note_outlined,
+                  label: 'Pending & Requests',
+                  value: '$pendingCount Queued',
+                  onTap: () => setState(() => _workflowFilter = _WorkflowFilter.pending),
+                ),
+              ),
+            ],
+          ),
+          if (profile.isEmployee) ...[
+            const SizedBox(height: 14),
+            EmployeePunchCard(key: ValueKey('dash-${profile.employeeId}')),
+          ],
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: isDark ? colors.surfaceContainerLow : Colors.white,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.5)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Active Workflows',
+                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => setState(() => _mode = _HomeMode.modules),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
+                      child: const Text('All Modules'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                if (visibleWorkflows.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    child: Text(
+                      allEntries.isEmpty
+                          ? 'No workflows assigned yet.'
+                          : 'No workflows in this filter. Tap All or Home to browse modules.',
+                      style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+                      textAlign: TextAlign.center,
+                    ),
+                  )
+                else
+                  for (final task in visibleWorkflows)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: task.onTap,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 9),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: task.iconBg,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Icon(task.icon, size: 20, color: task.iconFg),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    task.title,
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  Text(
+                                    task.subtitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: colors.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: task.pillBg,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                task.statusLabel,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: task.pillFg,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildModulesBody(
+    BuildContext context,
+    ThemeData theme,
+    ColorScheme colors,
+    UserProfile profile,
+    String schoolCode,
+    String? activeGroupKey,
+    AccessModuleGroup? activeGroup,
+    List<ModuleEntry> allEntries,
+    List<ModuleEntry> filteredEntries,
+  ) {
+    final hintExamples = allEntries.take(3).map((e) => e.item.label).join(', ');
+    final searchHint = hintExamples.isEmpty
+        ? 'Search modules'
+        : 'Search ${allEntries.length} modules ($hintExamples...)';
+    final sectionTitle =
+        _searchQuery.trim().isNotEmpty ? 'Search Results' : (activeGroup?.label ?? 'All Modules');
+    final isDark = theme.brightness == Brightness.dark;
+
+    return Column(
+      children: [
+        _ModulesTopBar(
+          profile: profile,
+          schoolCode: schoolCode,
+          refreshing: _refreshing,
+          onMenuTap: () => _scaffoldKey.currentState?.openDrawer(),
+          onRefreshTap: _refresh,
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _refresh,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+              children: [
+                TextField(
+                  controller: _searchController,
+                  onChanged: (value) => setState(() => _searchQuery = value),
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    hintText: searchHint,
+                    prefixIcon: const Icon(Icons.search, size: 20),
+                    suffixIcon: _searchQuery.isNotEmpty
+                        ? IconButton(
+                            tooltip: 'Clear search',
+                            icon: const Icon(Icons.close, size: 18),
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() => _searchQuery = '');
+                            },
+                          )
+                        : null,
+                    filled: true,
+                    fillColor: isDark ? colors.surfaceContainerHigh : Colors.white,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(28),
+                      borderSide: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.6)),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(28),
+                      borderSide: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.6)),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (profile.isEmployee && _searchQuery.trim().isEmpty && activeGroup == null) ...[
+                  EmployeePunchCard(key: ValueKey(profile.employeeId)),
+                  const SizedBox(height: 12),
+                ],
+                _CompactRoleCard(
+                  profile: profile,
+                  onTap: () => _openProfileSheet(profile),
+                ),
+                if ((profile.academicSession != null || profile.isStudent || profile.isTeacher) &&
+                    _searchQuery.trim().isEmpty &&
+                    activeGroup == null) ...[
+                  const SizedBox(height: 10),
+                  _AcademicSessionCard(
+                    profile: profile,
+                    onTap: () => context.push(AppRoutes.academics),
+                  ),
+                ],
+                if (profile.isStudent && _searchQuery.trim().isEmpty && activeGroup == null) ...[
+                  const SizedBox(height: 10),
+                  _MyFeesQuickCard(
+                    onTap: () => context.push(AppRoutes.myFees),
+                  ),
+                ],
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        sectionTitle,
+                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    if (activeGroupKey != null) ...[
+                      TextButton(
+                        onPressed: () => setState(() => _selectedGroupKey = null),
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        child: const Text('Show all'),
+                      ),
+                      const SizedBox(width: 4),
+                    ],
+                    Text(
+                      '${filteredEntries.length} modules',
+                      style: theme.textTheme.labelMedium?.copyWith(color: colors.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                if (allEntries.isEmpty)
+                  _EmptyAccessCard(refreshing: _refreshing, onRefresh: _refresh)
+                else if (filteredEntries.isEmpty)
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        children: [
+                          Icon(Icons.search_off, size: 32, color: colors.onSurfaceVariant),
+                          const SizedBox(height: 8),
+                          Text(
+                            'No modules match "$_searchQuery"',
+                            style: theme.textTheme.titleSmall,
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 8),
+                          OutlinedButton(
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() {
+                                _searchQuery = '';
+                                _selectedGroupKey = null;
+                              });
+                            },
+                            child: const Text('Reset Filters'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                else
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: filteredEntries.length,
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 3,
+                      mainAxisSpacing: 10,
+                      crossAxisSpacing: 10,
+                      childAspectRatio: 0.92,
+                    ),
+                    itemBuilder: (context, index) {
+                      final entry = filteredEntries[index];
+                      return ModuleGridCard(
+                        entry: entry,
+                        onTap: () => _openModule(context, entry.group, entry.item, profile),
+                      );
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
-class _HomeTopBar extends StatelessWidget {
-  const _HomeTopBar({
+class _WorkflowTask {
+  const _WorkflowTask({
+    required this.title,
+    required this.subtitle,
+    required this.statusLabel,
+    required this.category,
+    required this.icon,
+    required this.pillBg,
+    required this.pillFg,
+    required this.iconBg,
+    required this.iconFg,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final String statusLabel;
+  final _WorkflowFilter category;
+  final IconData icon;
+  final Color pillBg;
+  final Color pillFg;
+  final Color iconBg;
+  final Color iconFg;
+  final VoidCallback onTap;
+}
+
+class _DashboardPastelCard extends StatelessWidget {
+  const _DashboardPastelCard({
+    required this.background,
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.onTap,
+  });
+
+  final Color background;
+  final IconData icon;
+  final String label;
+  final String value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    return Material(
+      color: background,
+      borderRadius: BorderRadius.circular(22),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: isDark ? Colors.black26 : Colors.white.withValues(alpha: 0.85),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: 18, color: theme.colorScheme.onSurface),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ModulesTopBar extends StatelessWidget {
+  const _ModulesTopBar({
     required this.profile,
+    required this.schoolCode,
     required this.refreshing,
     required this.onMenuTap,
     required this.onRefreshTap,
   });
 
   final UserProfile profile;
+  final String schoolCode;
   final bool refreshing;
   final VoidCallback onMenuTap;
   final VoidCallback onRefreshTap;
@@ -415,28 +984,26 @@ class _HomeTopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final displayName = profile.fullName.isEmpty ? profile.email : profile.fullName;
+    final mintBg = colors.primaryContainer;
+    final mintFg = colors.onPrimaryContainer;
 
-    return Container(
-      width: double.infinity,
-      color: colors.primary,
-      padding: EdgeInsets.fromLTRB(
-        14,
-        MediaQuery.paddingOf(context).top + 10,
-        14,
-        12,
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
       child: Row(
         children: [
           Material(
-            color: colors.onPrimary.withValues(alpha: 0.16),
-            borderRadius: BorderRadius.circular(10),
+            color: isDark ? colors.surfaceContainerHigh : Colors.white,
+            shape: CircleBorder(
+              side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.6)),
+            ),
             child: InkWell(
-              borderRadius: BorderRadius.circular(10),
+              customBorder: const CircleBorder(),
               onTap: onMenuTap,
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Icon(Icons.menu, color: colors.onPrimary, size: 22),
+              child: const Padding(
+                padding: EdgeInsets.all(9),
+                child: Icon(Icons.menu, size: 20),
               ),
             ),
           ),
@@ -449,58 +1016,52 @@ class _HomeTopBar extends StatelessWidget {
                   displayName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: colors.onPrimary,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 if (profile.schoolName.isNotEmpty)
                   Text(
                     profile.schoolName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colors.onPrimary.withValues(alpha: 0.85),
-                    ),
+                    style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
                   ),
               ],
             ),
           ),
-          if (profile.schoolCode.isNotEmpty) ...[
+          if (schoolCode.isNotEmpty) ...[
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
-                color: colors.onPrimary.withValues(alpha: 0.18),
+                color: mintBg,
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text(
-                profile.schoolCode,
+                schoolCode,
                 style: theme.textTheme.labelSmall?.copyWith(
-                  color: colors.onPrimary,
-                  fontWeight: FontWeight.w600,
+                  color: mintFg,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
             const SizedBox(width: 8),
           ],
           Material(
-            color: colors.onPrimary.withValues(alpha: 0.16),
-            shape: const CircleBorder(),
+            color: isDark ? colors.surfaceContainerHigh : Colors.white,
+            shape: CircleBorder(
+              side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.6)),
+            ),
             child: InkWell(
               customBorder: const CircleBorder(),
               onTap: refreshing ? null : onRefreshTap,
               child: Padding(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(9),
                 child: refreshing
-                    ? SizedBox(
+                    ? const SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: colors.onPrimary,
-                        ),
+                        child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : Icon(Icons.refresh, color: colors.onPrimary, size: 18),
+                    : const Icon(Icons.refresh, size: 18),
               ),
             ),
           ),
@@ -523,6 +1084,9 @@ class _CompactRoleCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final mintBg = colors.primaryContainer;
+    final mintFg = colors.onPrimaryContainer;
 
     final primaryRole = profile.roles.isNotEmpty
         ? profile.roles.first.name
@@ -541,10 +1105,10 @@ class _CompactRoleCard extends StatelessWidget {
     ];
 
     return Material(
-      color: colors.surface,
+      color: isDark ? colors.surfaceContainerLow : Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.8)),
+        side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.6)),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -555,14 +1119,11 @@ class _CompactRoleCard extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 21,
-                backgroundColor: colors.primary,
-                foregroundColor: colors.onPrimary,
+                backgroundColor: mintBg,
+                foregroundColor: mintFg,
                 child: Text(
                   profile.initials,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: colors.onPrimary,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold),
                 ),
               ),
               const SizedBox(width: 12),
@@ -581,9 +1142,7 @@ class _CompactRoleCard extends StatelessWidget {
                         metaParts.join(' · '),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
+                        style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
                       ),
                   ],
                 ),
@@ -593,13 +1152,13 @@ class _CompactRoleCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
-                    color: colors.primaryContainer,
+                    color: mintBg,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
                     '${profile.permissions.length} perms',
                     style: theme.textTheme.labelSmall?.copyWith(
-                      color: colors.onPrimaryContainer,
+                      color: mintFg,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -670,6 +1229,7 @@ class _AcademicSessionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final sessionLabel = profile.academicSession?.name.isNotEmpty == true
         ? 'Academic Session · ${profile.academicSession!.name}'
         : 'Academic Session';
@@ -685,49 +1245,82 @@ class _AcademicSessionCard extends StatelessWidget {
             : 'View academic schedule and session';
 
     return Material(
-      color: colors.primaryContainer.withValues(alpha: 0.35),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: colors.primary.withValues(alpha: 0.25)),
-      ),
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(20),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 18,
-                backgroundColor: colors.primary,
-                foregroundColor: colors.onPrimary,
-                child: const Icon(Icons.auto_stories_outlined, size: 18),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+      child: Ink(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [colors.primaryContainer, colors.secondaryContainer],
+          ),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.45)),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    Text(
-                      sessionLabel,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: colors.primary,
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: isDark ? Colors.black26 : Colors.white.withValues(alpha: 0.85),
+                        shape: BoxShape.circle,
                       ),
+                      child: const Icon(Icons.auto_stories_outlined, size: 18),
                     ),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            sessionLabel,
+                            style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          Text(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-              ),
-              Icon(Icons.chevron_right, color: colors.primary),
-            ],
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: isDark ? Colors.black26 : Colors.white.withValues(alpha: 0.85),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        'Active Term',
+                        style: theme.textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    const Spacer(),
+                    CircleAvatar(
+                      radius: 17,
+                      backgroundColor: isDark ? Colors.white : const Color(0xFF181A1F),
+                      foregroundColor: isDark ? Colors.black : Colors.white,
+                      child: const Icon(Icons.arrow_forward, size: 17),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -780,9 +1373,7 @@ class _MyFeesQuickCard extends StatelessWidget {
                       'Pay monthly fee installments via Razorpay & view receipts',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
+                      style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
                     ),
                   ],
                 ),
@@ -798,46 +1389,54 @@ class _MyFeesQuickCard extends StatelessWidget {
 
 class _HomeBottomBar extends StatelessWidget {
   const _HomeBottomBar({
-    required this.hasTimetable,
-    this.hasAcademicsShortcut = false,
+    required this.isModulesTab,
     required this.hasLeave,
     this.hasMyFeesShortcut = false,
     required this.onBackDrag,
     required this.onHomeTap,
-    required this.onSecondaryTap,
+    required this.onDashboardTap,
     required this.onLeaveTap,
     this.onMyFeesTap,
     required this.onProfileTap,
   });
 
-  final bool hasTimetable;
-  final bool hasAcademicsShortcut;
+  final bool isModulesTab;
   final bool hasLeave;
   final bool hasMyFeesShortcut;
   final VoidCallback onBackDrag;
   final VoidCallback onHomeTap;
-  final VoidCallback onSecondaryTap;
+  final VoidCallback onDashboardTap;
   final VoidCallback? onLeaveTap;
   final VoidCallback? onMyFeesTap;
   final VoidCallback onProfileTap;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final customSchoolTheme = context.select(
+      (AuthSessionCubit c) => !(c.state.activeSchoolTheme?.isDefault ?? true),
+    );
+    final activeBg = customSchoolTheme
+        ? colors.primary
+        : (isDark ? Colors.white : const Color(0xFF181A1F));
+    final activeFg = customSchoolTheme
+        ? colors.onPrimary
+        : (isDark ? Colors.black : Colors.white);
+
     final items = <_BottomItem>[
       _BottomItem(
-        icon: Icons.home,
+        icon: isModulesTab ? Icons.home : Icons.home_outlined,
         label: 'Home',
-        active: true,
+        active: isModulesTab,
         onTap: onHomeTap,
       ),
       _BottomItem(
-        icon: hasTimetable
-            ? Icons.schedule_outlined
-            : (hasAcademicsShortcut ? Icons.auto_stories_outlined : Icons.menu_open_outlined),
-        label: hasTimetable ? 'Timetable' : (hasAcademicsShortcut ? 'Academics' : 'Sidebar'),
-        active: false,
-        onTap: onSecondaryTap,
+        icon: !isModulesTab ? Icons.dashboard : Icons.dashboard_outlined,
+        label: 'Dashboard',
+        active: !isModulesTab,
+        onTap: onDashboardTap,
       ),
       if (hasMyFeesShortcut && onMyFeesTap != null)
         _BottomItem(
@@ -861,42 +1460,64 @@ class _HomeBottomBar extends StatelessWidget {
       ),
     ];
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.surface,
-        border: Border(top: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.7))),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SwipeUpBackHandle(onBack: onBackDrag),
-            SizedBox(
-              height: 54,
+    return SafeArea(
+      top: false,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SwipeUpBackHandle(onBack: onBackDrag),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+            child: Container(
+              height: 58,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              decoration: BoxDecoration(
+                color: isDark ? colors.surfaceContainerLow : Colors.white,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.6)),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.05),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
               child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   for (final item in items)
-                    Expanded(
-                      child: InkWell(
-                        onTap: item.onTap,
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                    InkWell(
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: item.onTap,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: item.active ? 16 : 14,
+                          vertical: 9,
+                        ),
+                        decoration: BoxDecoration(
+                          color: item.active ? activeBg : Colors.transparent,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
                               item.icon,
-                              size: 22,
-                              color: item.active ? colors.primary : colors.onSurfaceVariant,
+                              size: 20,
+                              color: item.active ? activeFg : colors.onSurfaceVariant,
                             ),
-                            const SizedBox(height: 3),
-                            Text(
-                              item.label,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: item.active ? FontWeight.w600 : FontWeight.w500,
-                                color: item.active ? colors.primary : colors.onSurfaceVariant,
+                            if (item.active) ...[
+                              const SizedBox(width: 6),
+                              Text(
+                                item.label,
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: activeFg,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
-                            ),
+                            ],
                           ],
                         ),
                       ),
@@ -904,8 +1525,8 @@ class _HomeBottomBar extends StatelessWidget {
                 ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

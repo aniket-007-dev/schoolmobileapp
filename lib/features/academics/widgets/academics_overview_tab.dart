@@ -29,12 +29,13 @@ class AcademicsOverviewTab extends StatelessWidget {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
-        Card(
-          color: colors.primaryContainer.withValues(alpha: 0.45),
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: colors.primary.withValues(alpha: 0.25)),
+        Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [colors.primaryContainer, colors.secondaryContainer],
+            ),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.5)),
           ),
           child: Padding(
             padding: const EdgeInsets.all(16),

@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:school_erp_app/core/theme/school_theme.dart';
 
 /// A Permission Group assigned to the signed-in user, from `GET /auth/me`.
 class UserRoleSummary extends Equatable {
@@ -252,6 +253,7 @@ class UserProfile extends Equatable {
     required this.userType,
     required this.schoolName,
     this.schoolCode = '',
+    this.schoolTheme,
     this.isPlatformAdmin = false,
     this.employeeId = '',
     this.designation = '',
@@ -296,6 +298,7 @@ class UserProfile extends Equatable {
     final sessionMap = _map(json['academicSession']);
     final teacherMap = _map(json['teacherProfile']);
     final studentMap = _map(json['studentProfile']);
+    final themeMap = _map(school['theme']);
 
     return UserProfile(
       userId: _text(user['id']),
@@ -305,6 +308,7 @@ class UserProfile extends Equatable {
       userType: _text(user['userType']),
       schoolName: _text(school['name']),
       schoolCode: _text(school['code']),
+      schoolTheme: themeMap.isNotEmpty ? SchoolThemeColors.fromJson(themeMap) : null,
       isPlatformAdmin: user['isPlatformAdmin'] == true,
       employeeId: _text(employeeProfile['employeeId']),
       designation: _text(designationMap['name']),
@@ -328,6 +332,7 @@ class UserProfile extends Equatable {
   final String userType;
   final String schoolName;
   final String schoolCode;
+  final SchoolThemeColors? schoolTheme;
   final bool isPlatformAdmin;
   final String employeeId;
   final String designation;
@@ -374,6 +379,7 @@ class UserProfile extends Equatable {
         userType,
         schoolName,
         schoolCode,
+        schoolTheme,
         isPlatformAdmin,
         employeeId,
         designation,
