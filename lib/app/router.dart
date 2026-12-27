@@ -9,6 +9,7 @@ import 'package:school_erp_app/app/routes.dart';
 import 'package:school_erp_app/core/session/auth_session_cubit.dart';
 import 'package:school_erp_app/core/session/auth_session_state.dart';
 import 'package:school_erp_app/features/auth/pages/login_page.dart';
+import 'package:school_erp_app/features/certificates/pages/certificates_page.dart';
 import 'package:school_erp_app/features/home/pages/home_page.dart';
 import 'package:school_erp_app/features/leaves/pages/apply_leave_page.dart';
 import 'package:school_erp_app/features/leaves/pages/leave_balance_page.dart';
@@ -16,6 +17,8 @@ import 'package:school_erp_app/features/leaves/pages/leave_calendar_page.dart';
 import 'package:school_erp_app/features/leaves/pages/leave_history_page.dart';
 import 'package:school_erp_app/features/leaves/pages/leave_holidays_page.dart';
 import 'package:school_erp_app/features/leaves/pages/leave_types_page.dart';
+import 'package:school_erp_app/features/library/pages/library_page.dart';
+import 'package:school_erp_app/features/standards/pages/standards_page.dart';
 
 /// Route graph with the sign-in guard. The guard reads [AuthSessionCubit.state] and runs again
 /// whenever the cubit emits (refreshListenable), so sign in, sign out and an expired session all
@@ -63,6 +66,32 @@ GoRouter buildRouter(AuthSessionCubit auth) {
       GoRoute(
         path: AppRoutes.leaveHolidays,
         builder: (_, _) => const LeaveHolidaysPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.certificates,
+        redirect: (_, _) =>
+            auth.state.profile?.hasPermission('certificates:read') == true
+                ? null
+                : AppRoutes.home,
+        builder: (_, _) => const CertificatesPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.standards,
+        redirect: (_, _) =>
+            auth.state.profile?.isStaff == true &&
+                    auth.state.profile?.hasPermission('standards:read') == true
+                ? null
+                : AppRoutes.home,
+        builder: (_, _) => const StandardsPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.library,
+        redirect: (_, _) =>
+            auth.state.profile?.isStaff == true &&
+                    auth.state.profile?.hasPermission('library:read') == true
+                ? null
+                : AppRoutes.home,
+        builder: (_, _) => const LibraryPage(),
       ),
     ],
   );

@@ -90,6 +90,15 @@ class _HomePageState extends State<HomePage> {
       case 'leave-holidays':
         context.push(AppRoutes.leaveHolidays);
         return;
+      case 'certificates':
+        context.push(AppRoutes.certificates);
+        return;
+      case 'standards':
+        context.push(AppRoutes.standards);
+        return;
+      case 'library':
+        context.push(AppRoutes.library);
+        return;
     }
     final granted = item.grantedPermissions(profile);
     showModalBottomSheet<void>(

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:school_erp_app/app/routes.dart';
 import 'package:school_erp_app/features/academics/bloc/academics_cubit.dart';
 import 'package:school_erp_app/features/academics/data/academics_models.dart';
 import 'package:school_erp_app/features/auth/data/user_profile.dart';
@@ -177,6 +179,24 @@ class AcademicsOverviewTab extends StatelessWidget {
                 icon: Icons.folder_copy_outlined,
                 label: 'Teaching Materials',
                 onTap: () => onSelectTab(AcademicsTab.teachingMaterials),
+              ),
+            if (profile.hasPermission('certificates:read'))
+              _HubShortcutChip(
+                icon: Icons.workspace_premium_outlined,
+                label: 'Certificates',
+                onTap: () => GoRouter.maybeOf(context)?.push(AppRoutes.certificates),
+              ),
+            if (profile.isStaff && profile.hasPermission('standards:read'))
+              _HubShortcutChip(
+                icon: Icons.fact_check_outlined,
+                label: 'Standards',
+                onTap: () => GoRouter.maybeOf(context)?.push(AppRoutes.standards),
+              ),
+            if (profile.isStaff && profile.hasPermission('library:read'))
+              _HubShortcutChip(
+                icon: Icons.local_library_outlined,
+                label: 'Library',
+                onTap: () => GoRouter.maybeOf(context)?.push(AppRoutes.library),
               ),
           ],
         ),

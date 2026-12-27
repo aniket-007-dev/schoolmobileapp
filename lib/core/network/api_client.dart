@@ -163,6 +163,9 @@ class ApiClient {
     }
 
     final status = response.statusCode ?? 0;
+    if (status == 204) {
+      return (data: null, meta: const <String, Object?>{});
+    }
     final json = _asMap(response.data);
 
     if (status >= 200 && status < 300 && json?['success'] == true) {

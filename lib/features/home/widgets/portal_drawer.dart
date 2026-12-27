@@ -6,6 +6,9 @@ import 'package:school_erp_app/features/home/widgets/module_grid_card.dart';
 const _shortcutOrder = <String>[
   'my-fees',
   'teaching-materials',
+  'certificates',
+  'standards',
+  'library',
   'leave-holidays',
   'leave-balances',
   'leave-calendar',

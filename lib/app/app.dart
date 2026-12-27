@@ -1,7 +1,10 @@
 import 'package:school_erp_app/features/academics/repository/academics_repository.dart';
 import 'package:school_erp_app/features/academics/repository/teaching_materials_repository.dart';
+import 'package:school_erp_app/features/certificates/repository/certificates_repository.dart';
 import 'package:school_erp_app/features/employee_attendance/repository/attendance_repository.dart';
 import 'package:school_erp_app/features/fees/repository/fee_repository.dart';
+import 'package:school_erp_app/features/library/repository/library_repository.dart';
+import 'package:school_erp_app/features/standards/repository/standards_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -71,6 +74,9 @@ class _SchoolErpAppState extends State<SchoolErpApp> {
         RepositoryProvider(create: (_) => AcademicsRepository(widget.dependencies.api)),
         RepositoryProvider(create: (_) => TeachingMaterialsRepository(widget.dependencies.api)),
         RepositoryProvider(create: (_) => FeeRepository(widget.dependencies.api)),
+        RepositoryProvider(create: (_) => CertificatesRepository(widget.dependencies.api)),
+        RepositoryProvider(create: (_) => StandardsRepository(widget.dependencies.api)),
+        RepositoryProvider(create: (_) => LibraryRepository(widget.dependencies.api)),
       ],
       child: MultiBlocProvider(
         providers: [BlocProvider.value(value: _authCubit)],

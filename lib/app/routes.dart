@@ -16,4 +16,7 @@ abstract final class AppRoutes {
   static const leaveTypes = '/leaves/types';
   static const leaveCalendar = '/leaves/calendar';
   static const leaveHolidays = '/leaves/holidays';
+  static const certificates = '/academics/certificates';
+  static const standards = '/academics/standards';
+  static const library = '/academics/library';
 }
