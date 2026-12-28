@@ -518,6 +518,10 @@ class _HomePageState extends State<HomePage> {
             style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
           ),
           const SizedBox(height: 16),
+          if (profile.isEmployee) ...[
+            EmployeePunchCard(key: ValueKey('dash-${profile.employeeId}')),
+            const SizedBox(height: 16),
+          ],
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -588,10 +592,6 @@ class _HomePageState extends State<HomePage> {
               ),
             ],
           ),
-          if (profile.isEmployee) ...[
-            const SizedBox(height: 14),
-            EmployeePunchCard(key: ValueKey('dash-${profile.employeeId}')),
-          ],
           const SizedBox(height: 14),
           Container(
             padding: const EdgeInsets.all(16),

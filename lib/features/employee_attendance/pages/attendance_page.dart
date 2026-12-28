@@ -261,22 +261,10 @@ class _PunchSliderState extends State<PunchSlider> {
                     child: Text(
                       label,
                       style: TextStyle(
-                        color: widget.working ? colors.onError : colors.onPrimaryContainer,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    right: 18,
-                    child: Opacity(
-                      opacity: (1 - value) * 0.45,
-                      child: Text(
-                        '>>>',
-                        style: TextStyle(
-                          color: widget.working ? colors.onError : colors.onPrimaryContainer,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 1.5,
-                        ),
+                        color: widget.working
+                            ? colors.onError
+                            : colors.onPrimaryContainer,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
                   ),
@@ -284,8 +272,12 @@ class _PunchSliderState extends State<PunchSlider> {
                     left: 4 + distance * value,
                     child: CircleAvatar(
                       radius: 24,
-                      backgroundColor: widget.working ? colors.onError : colors.surface,
-                      foregroundColor: widget.working ? colors.error : colors.onPrimaryContainer,
+                      backgroundColor: widget.working
+                          ? colors.onError
+                          : colors.primary,
+                      foregroundColor: widget.working
+                          ? colors.error
+                          : colors.onPrimary,
                       child: const Icon(Icons.keyboard_double_arrow_right),
                     ),
                   ),
@@ -314,12 +306,9 @@ class AttendancePage extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.5)),
+                borderRadius: BorderRadius.circular(18),
                 gradient: LinearGradient(
-                  colors: Theme.of(context).brightness == Brightness.dark
-                      ? [const Color(0xFF1F382E), const Color(0xFF3E2D24)]
-                      : const [Color(0xFFE4F2E8), Color(0xFFFBEDE2)],
+                  colors: [colors.primaryContainer, colors.secondaryContainer],
                 ),
               ),
               child: ListTile(
