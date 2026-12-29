@@ -1,7 +1,10 @@
 import 'package:school_erp_app/features/academics/repository/academics_repository.dart';
 import 'package:school_erp_app/features/academics/repository/teaching_materials_repository.dart';
+import 'package:school_erp_app/features/certificates/repository/certificates_repository.dart';
 import 'package:school_erp_app/features/employee_attendance/repository/attendance_repository.dart';
 import 'package:school_erp_app/features/fees/repository/fee_repository.dart';
+import 'package:school_erp_app/features/library/repository/library_repository.dart';
+import 'package:school_erp_app/features/standards/repository/standards_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +12,7 @@ import 'package:school_erp_app/app/router.dart';
 import 'package:school_erp_app/core/config/app_config.dart';
 import 'package:school_erp_app/core/network/api_client.dart';
 import 'package:school_erp_app/core/session/auth_session_cubit.dart';
+import 'package:school_erp_app/core/session/auth_session_state.dart';
 import 'package:school_erp_app/core/storage/session_store.dart';
 import 'package:school_erp_app/core/theme/app_theme.dart';
 import 'package:school_erp_app/features/auth/repository/auth_repository.dart';
@@ -71,16 +75,25 @@ class _SchoolErpAppState extends State<SchoolErpApp> {
         RepositoryProvider(create: (_) => AcademicsRepository(widget.dependencies.api)),
         RepositoryProvider(create: (_) => TeachingMaterialsRepository(widget.dependencies.api)),
         RepositoryProvider(create: (_) => FeeRepository(widget.dependencies.api)),
+        RepositoryProvider(create: (_) => CertificatesRepository(widget.dependencies.api)),
+        RepositoryProvider(create: (_) => StandardsRepository(widget.dependencies.api)),
+        RepositoryProvider(create: (_) => LibraryRepository(widget.dependencies.api)),
       ],
       child: MultiBlocProvider(
         providers: [BlocProvider.value(value: _authCubit)],
-        child: MaterialApp.router(
-          title: AppConfig.appName,
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.light,
-          darkTheme: AppTheme.dark,
-          themeMode: ThemeMode.system,
-          routerConfig: _router,
+        child: BlocBuilder<AuthSessionCubit, AuthSessionState>(
+          buildWhen: (prev, next) => prev.activeSchoolTheme != next.activeSchoolTheme,
+          builder: (context, authState) {
+            final schoolTheme = authState.activeSchoolTheme;
+            return MaterialApp.router(
+              title: AppConfig.appName,
+              debugShowCheckedModeBanner: false,
+              theme: AppTheme.lightFor(schoolTheme),
+              darkTheme: AppTheme.darkFor(schoolTheme),
+              themeMode: ThemeMode.system,
+              routerConfig: _router,
+            );
+          },
         ),
       ),
     );

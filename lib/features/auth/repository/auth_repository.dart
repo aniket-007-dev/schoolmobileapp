@@ -2,6 +2,7 @@ import 'package:school_erp_app/core/network/api_client.dart';
 import 'package:school_erp_app/core/network/api_exception.dart';
 import 'package:school_erp_app/core/session/session.dart';
 import 'package:school_erp_app/core/storage/session_store.dart';
+import 'package:school_erp_app/core/theme/school_theme.dart';
 import 'package:school_erp_app/features/auth/data/user_profile.dart';
 
 /// A signed-in session together with the person it belongs to.
@@ -20,20 +21,41 @@ class AuthRepository {
     required String password,
     String? schoolCode,
   }) async {
+    final trimmedCode = (schoolCode ?? '').trim().toUpperCase();
     final data = await _api.post(
       'auth/login',
       body: {
         'email': email.trim(),
         'password': password,
-        if (schoolCode != null && schoolCode.trim().isNotEmpty) 'schoolCode': schoolCode.trim(),
+        if (trimmedCode.isNotEmpty) 'schoolCode': trimmedCode,
         'deviceName': 'Educript mobile app',
       },
     );
     final session = _sessionFrom(data);
     final profile = await loadProfile(session);
     await _store.write(session);
+    final resolvedCode = trimmedCode.isNotEmpty ? trimmedCode : profile.schoolCode.trim().toUpperCase();
+    if (resolvedCode.isNotEmpty) {
+      await _store.writeSchoolCode(resolvedCode);
+    }
+    if (profile.schoolTheme != null) {
+      await _store.writeSchoolTheme(profile.schoolTheme!);
+    }
     return (session: session, profile: profile);
   }
+
+  Future<String> readSavedSchoolCode() async => (await _store.readSchoolCode() ?? '').trim().toUpperCase();
+
+  Future<void> saveSchoolCode(String schoolCode) => _store.writeSchoolCode(schoolCode);
+
+  Future<void> clearSchoolCode() async {
+    await _store.clearSchoolCode();
+    await _store.clearSchoolTheme();
+  }
+
+  Future<SchoolThemeColors?> readSavedSchoolTheme() => _store.readSchoolTheme();
+
+  Future<void> saveSchoolTheme(SchoolThemeColors theme) => _store.writeSchoolTheme(theme);
 
   /// `GET /auth/me`.
   Future<UserProfile> loadProfile(Session session) async {
@@ -41,7 +63,11 @@ class AuthRepository {
     if (data is! Map<String, Object?>) {
       throw const ApiException(ApiException.serverMessage, kind: ApiErrorKind.server);
     }
-    return UserProfile.fromJson(data);
+    final profile = UserProfile.fromJson(data);
+    if (profile.schoolTheme != null) {
+      await _store.writeSchoolTheme(profile.schoolTheme!);
+    }
+    return profile;
   }
 
   /// The saved session if it still works, otherwise null (and it is cleared when the server

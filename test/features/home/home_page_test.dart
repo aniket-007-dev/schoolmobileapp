@@ -92,7 +92,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      expect(find.text("Ready for Today's Tasks?"), findsOneWidget);
+      expect(find.text('Active Workflows'), findsOneWidget);
       expect(find.text('Slide to Punch In'), findsOneWidget);
+
+      // Tapping Home in the bottom bar opens the full All Modules screen.
+      await tester.tap(find.byIcon(Icons.home_outlined));
+      await tester.pumpAndSettle();
+
       expect(find.text('All Modules'), findsOneWidget);
       expect(find.text('11 modules'), findsOneWidget);
       expect(find.text('Teacher Access'), findsOneWidget);
@@ -218,7 +225,7 @@ void main() {
 
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
-      expect(find.text('All Modules'), findsOneWidget);
+      expect(find.text("Ready for Today's Tasks?"), findsOneWidget);
 
       await tester.drag(
         find.byKey(const ValueKey('taskbar-back-handle')),

@@ -1,6 +1,7 @@
 /// Every route path in one place. Add new screens here first.
 abstract final class AppRoutes {
   static const splash = '/';
+  static const onboarding = '/onboarding';
   static const login = '/login';
 
   /// Landing page after sign in.
@@ -16,4 +17,7 @@ abstract final class AppRoutes {
   static const leaveTypes = '/leaves/types';
   static const leaveCalendar = '/leaves/calendar';
   static const leaveHolidays = '/leaves/holidays';
+  static const certificates = '/academics/certificates';
+  static const standards = '/academics/standards';
+  static const library = '/academics/library';
 }
