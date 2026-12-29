@@ -16,6 +16,10 @@ flutter run --dart-define=API_BASE_URL=http://192.168.1.10:5002/api/v1   # real 
 On a real phone the PC and phone must be on the same Wi-Fi, and the backend `CORS_ORIGINS` and
 firewall must allow it.
 
+Release Android APKs use the production backend by default:
+`https://schoolerpbackend-production-639fee14.up.railway.app/api/v1`.
+Build with `flutter build apk --release`.
+
 ## Sign in
 
 School code + email + password, the same account as the web app. Calls `POST /auth/login`, then
