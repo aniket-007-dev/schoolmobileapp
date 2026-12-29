@@ -9,6 +9,8 @@ import 'package:school_erp_app/app/routes.dart';
 import 'package:school_erp_app/core/session/auth_session_cubit.dart';
 import 'package:school_erp_app/core/session/auth_session_state.dart';
 import 'package:school_erp_app/features/auth/pages/login_page.dart';
+import 'package:school_erp_app/features/auth/pages/school_onboarding_page.dart';
+import 'package:school_erp_app/features/certificates/pages/certificates_page.dart';
 import 'package:school_erp_app/features/home/pages/home_page.dart';
 import 'package:school_erp_app/features/leaves/pages/apply_leave_page.dart';
 import 'package:school_erp_app/features/leaves/pages/leave_balance_page.dart';
@@ -16,6 +18,8 @@ import 'package:school_erp_app/features/leaves/pages/leave_calendar_page.dart';
 import 'package:school_erp_app/features/leaves/pages/leave_history_page.dart';
 import 'package:school_erp_app/features/leaves/pages/leave_holidays_page.dart';
 import 'package:school_erp_app/features/leaves/pages/leave_types_page.dart';
+import 'package:school_erp_app/features/library/pages/library_page.dart';
+import 'package:school_erp_app/features/standards/pages/standards_page.dart';
 
 /// Route graph with the sign-in guard. The guard reads [AuthSessionCubit.state] and runs again
 /// whenever the cubit emits (refreshListenable), so sign in, sign out and an expired session all
@@ -24,9 +28,14 @@ GoRouter buildRouter(AuthSessionCubit auth) {
   return GoRouter(
     initialLocation: AppRoutes.splash,
     refreshListenable: _StreamListenable(auth.stream),
-    redirect: (context, state) => authRedirect(auth.state.status, state.matchedLocation),
+    redirect: (context, state) => authRedirect(
+          auth.state.status,
+          state.matchedLocation,
+          hasSchoolCode: auth.state.hasSchoolCode,
+        ),
     routes: [
       GoRoute(path: AppRoutes.splash, builder: (_, _) => const _SplashPage()),
+      GoRoute(path: AppRoutes.onboarding, builder: (_, _) => const SchoolOnboardingPage()),
       GoRoute(path: AppRoutes.login, builder: (_, _) => const LoginPage()),
       GoRoute(path: AppRoutes.attendance,
         redirect: (_, _) => auth.state.profile?.isEmployee == true ? null : AppRoutes.home,
@@ -64,20 +73,56 @@ GoRouter buildRouter(AuthSessionCubit auth) {
         path: AppRoutes.leaveHolidays,
         builder: (_, _) => const LeaveHolidaysPage(),
       ),
+      GoRoute(
+        path: AppRoutes.certificates,
+        redirect: (_, _) =>
+            auth.state.profile?.hasPermission('certificates:read') == true
+                ? null
+                : AppRoutes.home,
+        builder: (_, _) => const CertificatesPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.standards,
+        redirect: (_, _) =>
+            auth.state.profile?.isStaff == true &&
+                    auth.state.profile?.hasPermission('standards:read') == true
+                ? null
+                : AppRoutes.home,
+        builder: (_, _) => const StandardsPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.library,
+        redirect: (_, _) =>
+            auth.state.profile?.isStaff == true &&
+                    auth.state.profile?.hasPermission('library:read') == true
+                ? null
+                : AppRoutes.home,
+        builder: (_, _) => const LibraryPage(),
+      ),
     ],
   );
 }
 
 /// Pure, so it can be unit tested without building any screen.
-String? authRedirect(AuthStatus status, String location) {
+String? authRedirect(
+  AuthStatus status,
+  String location, {
+  bool hasSchoolCode = true,
+}) {
   final onLoginPage = location == AppRoutes.login;
+  final onOnboardingPage = location == AppRoutes.onboarding;
   switch (status) {
     case AuthStatus.unknown:
       return location == AppRoutes.splash ? null : AppRoutes.splash;
     case AuthStatus.unauthenticated:
+      if (!hasSchoolCode) {
+        return onOnboardingPage ? null : AppRoutes.onboarding;
+      }
       return onLoginPage ? null : AppRoutes.login;
     case AuthStatus.authenticated:
-      return onLoginPage || location == AppRoutes.splash ? AppRoutes.home : null;
+      return onLoginPage || onOnboardingPage || location == AppRoutes.splash
+          ? AppRoutes.home
+          : null;
   }
 }
 

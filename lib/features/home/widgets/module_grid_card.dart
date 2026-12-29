@@ -36,24 +36,33 @@ ModuleBadgePalette moduleBadgePalette(
   String itemKey,
 ) {
   final colors = Theme.of(context).colorScheme;
-  final isDark = Theme.of(context).brightness == Brightness.dark;
 
   if (_highlightedKeys.contains(itemKey)) {
     return ModuleBadgePalette(
-      background: colors.primary,
-      foreground: colors.onPrimary,
+      background: colors.primaryContainer,
+      foreground: colors.onPrimaryContainer,
     );
   }
-  if (groupKey == 'finance' || itemKey == 'my-payroll' || _warmKeys.contains(itemKey)) {
+  if (_warmKeys.contains(itemKey) || groupKey == 'finance' || itemKey == 'my-payroll') {
     return ModuleBadgePalette(
-      background: isDark ? const Color(0xFF4A2B20) : const Color(0xFFFBE6DC),
-      foreground: isDark ? const Color(0xFFFFCFC0) : const Color(0xFF6B2D18),
+      background: colors.secondaryContainer,
+      foreground: colors.onSecondaryContainer,
     );
   }
-  return ModuleBadgePalette(
-    background: colors.primaryContainer,
-    foreground: colors.onPrimaryContainer,
-  );
+  return switch (groupKey) {
+    'main' || 'user' || 'leave-management' => ModuleBadgePalette(
+        background: colors.primaryContainer,
+        foreground: colors.onPrimaryContainer,
+      ),
+    'master' || 'access' => ModuleBadgePalette(
+        background: colors.tertiaryContainer,
+        foreground: colors.onTertiaryContainer,
+      ),
+    _ => ModuleBadgePalette(
+        background: colors.secondaryContainer,
+        foreground: colors.onSecondaryContainer,
+      ),
+  };
 }
 
 class ModuleGridCard extends StatelessWidget {

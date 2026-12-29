@@ -6,6 +6,9 @@ import 'package:school_erp_app/features/home/widgets/module_grid_card.dart';
 const _shortcutOrder = <String>[
   'my-fees',
   'teaching-materials',
+  'certificates',
+  'standards',
+  'library',
   'leave-holidays',
   'leave-balances',
   'leave-calendar',
@@ -63,14 +66,18 @@ class PortalDrawer extends StatelessWidget {
               : '${profile.locations.first.name} (${profile.locations.first.code})')
         : 'All School Locations';
 
+    final isDark = theme.brightness == Brightness.dark;
+    final mintBg = colors.primaryContainer;
+    final mintFg = colors.onPrimaryContainer;
+
     return Drawer(
-      backgroundColor: colors.surface,
+      backgroundColor: theme.scaffoldBackgroundColor,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
       child: Column(
         children: [
           Container(
             width: double.infinity,
-            color: colors.primary,
+            color: isDark ? colors.surfaceContainerLow : Colors.white,
             padding: EdgeInsets.fromLTRB(
               16,
               MediaQuery.paddingOf(context).top + 14,
@@ -80,13 +87,13 @@ class PortalDrawer extends StatelessWidget {
             child: Row(
               children: [
                 Container(
-                  width: 36,
-                  height: 36,
+                  width: 38,
+                  height: 38,
                   decoration: BoxDecoration(
-                    color: colors.onPrimary.withValues(alpha: 0.9),
-                    borderRadius: BorderRadius.circular(10),
+                    color: mintBg,
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(Icons.school_outlined, size: 20, color: colors.primary),
+                  child: Icon(Icons.school_outlined, size: 20, color: mintFg),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -97,16 +104,22 @@ class PortalDrawer extends StatelessWidget {
                         profile.schoolName.isEmpty ? 'Educript School' : profile.schoolName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          color: colors.onPrimary,
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                       ),
                       if (profile.schoolCode.isNotEmpty)
-                        Text(
-                          profile.schoolCode,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: colors.onPrimary.withValues(alpha: 0.8),
+                        Container(
+                          margin: const EdgeInsets.only(top: 3),
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: mintBg,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            profile.schoolCode,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: mintFg,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                     ],
@@ -115,23 +128,24 @@ class PortalDrawer extends StatelessWidget {
                 IconButton(
                   tooltip: 'Close menu',
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: Icon(Icons.close, color: colors.onPrimary, size: 20),
+                  icon: Icon(Icons.close, color: colors.onSurfaceVariant, size: 20),
                 ),
               ],
             ),
           ),
+          const Divider(height: 1),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
             child: Row(
               children: [
                 CircleAvatar(
                   radius: 20,
-                  backgroundColor: colors.primary,
-                  foregroundColor: colors.onPrimary,
+                  backgroundColor: mintBg,
+                  foregroundColor: mintFg,
                   child: Text(
                     profile.initials,
                     style: theme.textTheme.labelLarge?.copyWith(
-                      color: colors.onPrimary,
+                      color: mintFg,
                       fontWeight: FontWeight.bold,
                     ),
                   ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:school_erp_app/core/config/app_config.dart';
 import 'package:school_erp_app/core/session/auth_session_cubit.dart';
+import 'package:school_erp_app/core/widgets/slide_action_pill.dart';
 import 'package:school_erp_app/features/auth/bloc/login_cubit.dart';
 import 'package:school_erp_app/features/auth/repository/auth_repository.dart';
 
@@ -35,6 +36,15 @@ class _LoginViewState extends State<_LoginView> {
   bool _hidePassword = true;
 
   @override
+  void initState() {
+    super.initState();
+    final savedCode = context.read<AuthSessionCubit>().state.schoolCode;
+    if (savedCode.isNotEmpty) {
+      _schoolCode.text = savedCode;
+    }
+  }
+
+  @override
   void dispose() {
     _schoolCode.dispose();
     _email.dispose();
@@ -54,14 +64,25 @@ class _LoginViewState extends State<_LoginView> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    // "Session expired" and similar notices from the auth state.
+    final colors = theme.colorScheme;
+    final pageBg = theme.scaffoldBackgroundColor;
+    final cardBg = colors.surface;
+    final fieldBg = colors.surfaceContainerHigh;
+    final mintBg = colors.primaryContainer;
+    final mintFg = colors.onPrimaryContainer;
+
     final notice = context.select((AuthSessionCubit cubit) => cubit.state.notice);
+    final savedCode = context.select((AuthSessionCubit cubit) => cubit.state.schoolCode);
+    if (savedCode.isNotEmpty && _schoolCode.text.isEmpty) {
+      _schoolCode.text = savedCode;
+    }
 
     return Scaffold(
+      backgroundColor: pageBg,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: Form(
@@ -69,77 +90,177 @@ class _LoginViewState extends State<_LoginView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    Center(
+                      child: Container(
+                        width: 56,
+                        height: 56,
+                        decoration: BoxDecoration(
+                          color: mintBg,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(Icons.school_rounded, size: 28, color: mintFg),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
                     Text(
                       AppConfig.appName,
                       textAlign: TextAlign.center,
-                      style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
+                      style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 4),
                     Text(
                       'Sign in to your school account',
                       textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
                     const SizedBox(height: 24),
-                    if (notice != null) _Banner(message: notice, color: theme.colorScheme.tertiaryContainer),
+                    if (notice != null)
+                      _Banner(message: notice, color: theme.colorScheme.tertiaryContainer),
                     BlocBuilder<LoginCubit, LoginState>(
                       builder: (context, state) => state.error == null
                           ? const SizedBox.shrink()
                           : _Banner(message: state.error!, color: theme.colorScheme.errorContainer),
                     ),
-                    TextFormField(
-                      controller: _schoolCode,
-                      textInputAction: TextInputAction.next,
-                      decoration: const InputDecoration(
-                        labelText: 'School Code (Optional)',
-                        hintText: 'e.g. SCH-0001',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _email,
-                      keyboardType: TextInputType.emailAddress,
-                      autofillHints: const [AutofillHints.email],
-                      textInputAction: TextInputAction.next,
-                      decoration: const InputDecoration(
-                        labelText: 'Email',
-                        border: OutlineInputBorder(),
-                      ),
-                      validator: (value) {
-                        final text = (value ?? '').trim();
-                        if (text.isEmpty) return 'Enter your email';
-                        return text.contains('@') ? null : 'Enter a valid email';
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _password,
-                      obscureText: _hidePassword,
-                      autofillHints: const [AutofillHints.password],
-                      textInputAction: TextInputAction.done,
-                      onFieldSubmitted: (_) => _submit(),
-                      decoration: InputDecoration(
-                        labelText: 'Password',
-                        border: const OutlineInputBorder(),
-                        suffixIcon: IconButton(
-                          tooltip: _hidePassword ? 'Show password' : 'Hide password',
-                          icon: Icon(_hidePassword ? Icons.visibility : Icons.visibility_off),
-                          onPressed: () => setState(() => _hidePassword = !_hidePassword),
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: cardBg,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(
+                          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
                         ),
                       ),
-                      validator: (value) => (value ?? '').isEmpty ? 'Enter your password' : null,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Text(
+                                savedCode.isNotEmpty
+                                    ? 'School Code'
+                                    : 'School Code (Optional)',
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const Spacer(),
+                              if (savedCode.isNotEmpty)
+                                TextButton(
+                                  onPressed: () =>
+                                      context.read<AuthSessionCubit>().resetSchoolCode(),
+                                  style: TextButton.styleFrom(
+                                    visualDensity: VisualDensity.compact,
+                                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                                  ),
+                                  child: const Text('Change'),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          TextFormField(
+                            controller: _schoolCode,
+                            readOnly: savedCode.isNotEmpty,
+                            textInputAction: TextInputAction.next,
+                            decoration: InputDecoration(
+                              hintText: 'e.g. SCH0021',
+                              filled: true,
+                              fillColor: fieldBg,
+                              suffixIcon: savedCode.isNotEmpty
+                                  ? Icon(Icons.verified_outlined, size: 18, color: mintFg)
+                                  : null,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: BorderSide.none,
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: BorderSide.none,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Text(
+                            'Email',
+                            style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600),
+                          ),
+                          const SizedBox(height: 6),
+                          TextFormField(
+                            controller: _email,
+                            keyboardType: TextInputType.emailAddress,
+                            autofillHints: const [AutofillHints.email],
+                            textInputAction: TextInputAction.next,
+                            decoration: InputDecoration(
+                              hintText: 'Email',
+                              prefixIcon: const Icon(Icons.mail_outline, size: 19),
+                              filled: true,
+                              fillColor: fieldBg,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: BorderSide.none,
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: BorderSide.none,
+                              ),
+                            ),
+                            validator: (value) {
+                              final text = (value ?? '').trim();
+                              if (text.isEmpty) return 'Enter your email';
+                              return text.contains('@') ? null : 'Enter a valid email';
+                            },
+                          ),
+                          const SizedBox(height: 14),
+                          Text(
+                            'Password',
+                            style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600),
+                          ),
+                          const SizedBox(height: 6),
+                          TextFormField(
+                            controller: _password,
+                            obscureText: _hidePassword,
+                            autofillHints: const [AutofillHints.password],
+                            textInputAction: TextInputAction.done,
+                            onFieldSubmitted: (_) => _submit(),
+                            decoration: InputDecoration(
+                              hintText: 'Enter your password',
+                              prefixIcon: const Icon(Icons.lock_outline, size: 19),
+                              filled: true,
+                              fillColor: fieldBg,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: BorderSide.none,
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: BorderSide.none,
+                              ),
+                              suffixIcon: IconButton(
+                                tooltip: _hidePassword ? 'Show password' : 'Hide password',
+                                icon: Icon(_hidePassword ? Icons.visibility : Icons.visibility_off),
+                                onPressed: () => setState(() => _hidePassword = !_hidePassword),
+                              ),
+                            ),
+                            validator: (value) => (value ?? '').isEmpty ? 'Enter your password' : null,
+                          ),
+                          const SizedBox(height: 20),
+                          BlocBuilder<LoginCubit, LoginState>(
+                            builder: (context, state) => SlideActionPill(
+                              label: 'Slide to Sign in',
+                              busy: state.submitting,
+                              onComplete: _submit,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 24),
-                    BlocBuilder<LoginCubit, LoginState>(
-                      builder: (context, state) => FilledButton(
-                        onPressed: state.submitting ? null : _submit,
-                        child: state.submitting
-                            ? const SizedBox.square(
-                                dimension: 20,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Text('Sign in'),
+                    const SizedBox(height: 22),
+                    Text(
+                      '${AppConfig.appName} · Academic Portal',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -164,7 +285,7 @@ class _Banner extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12)),
       child: Text(message),
     );
   }

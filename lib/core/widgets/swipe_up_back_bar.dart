@@ -109,10 +109,11 @@ class SwipeUpBackBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.surface,
+        color: theme.scaffoldBackgroundColor,
         border: Border(
           top: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.7)),
         ),
