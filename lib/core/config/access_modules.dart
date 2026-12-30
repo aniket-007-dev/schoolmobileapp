@@ -34,6 +34,10 @@ class AccessModuleItem {
   bool isVisibleTo(UserProfile profile) {
     if (key == 'employee-attendance') return profile.isEmployee;
     if (key == 'my-fees') return !profile.isPlatformAdmin && profile.isStudent;
+    // A student always sees their own Insights and Portfolio; staff still need the permission.
+    if ((key == 'student-insights' || key == 'student-portfolio') && profile.isStudent) {
+      return !profile.isPlatformAdmin;
+    }
     if (key == 'teaching-materials') {
       return !profile.isPlatformAdmin &&
           (profile.isStudent || profile.hasPermission('teaching_materials:read'));

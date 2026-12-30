@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:school_erp_app/core/utils/date_format.dart';
 
 String formatInr(double amount) {
   final negative = amount < 0;
@@ -29,27 +30,8 @@ String _groupIndianHundreds(String prefix) {
   return buffer.toString().split('').reversed.join();
 }
 
-String formatFeeDate(String iso) {
-  if (iso.trim().isEmpty) return '—';
-  final parsed = DateTime.tryParse(iso);
-  if (parsed == null) return iso;
-  const months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-  final local = parsed.toLocal();
-  return '${local.day.toString().padLeft(2, '0')} ${months[local.month - 1]} ${local.year}';
-}
+/// Kept for the fee screens; the format itself lives in `core/utils/date_format.dart`.
+String formatFeeDate(String iso) => formatDisplayDate(iso);
 
 String paymentMethodLabel(String method) {
   return switch (method.toUpperCase()) {

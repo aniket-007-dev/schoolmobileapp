@@ -20,4 +20,11 @@ abstract final class AppRoutes {
   static const certificates = '/academics/certificates';
   static const standards = '/academics/standards';
   static const library = '/academics/library';
+
+  /// The logged-in student's own Insights and Portfolio.
+  static const myInsights = '/my-insights';
+  static const myPortfolio = '/my-portfolio';
+
+  /// The signed-in user's own profile (view and edit contact details).
+  static const myProfile = '/my-profile';
 }

@@ -19,7 +19,10 @@ import 'package:school_erp_app/features/leaves/pages/leave_history_page.dart';
 import 'package:school_erp_app/features/leaves/pages/leave_holidays_page.dart';
 import 'package:school_erp_app/features/leaves/pages/leave_types_page.dart';
 import 'package:school_erp_app/features/library/pages/library_page.dart';
+import 'package:school_erp_app/features/profile/pages/my_profile_page.dart';
 import 'package:school_erp_app/features/standards/pages/standards_page.dart';
+import 'package:school_erp_app/features/student_progress/pages/my_insights_page.dart';
+import 'package:school_erp_app/features/student_progress/pages/my_portfolio_page.dart';
 
 /// Route graph with the sign-in guard. The guard reads [AuthSessionCubit.state] and runs again
 /// whenever the cubit emits (refreshListenable), so sign in, sign out and an expired session all
@@ -98,6 +101,23 @@ GoRouter buildRouter(AuthSessionCubit auth) {
                 ? null
                 : AppRoutes.home,
         builder: (_, _) => const LibraryPage(),
+      ),
+      // Students only: both screens show the signed-in student's own record.
+      GoRoute(
+        path: AppRoutes.myInsights,
+        redirect: (_, _) => auth.state.profile?.isStudent == true ? null : AppRoutes.home,
+        builder: (_, _) => const MyInsightsPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.myPortfolio,
+        redirect: (_, _) => auth.state.profile?.isStudent == true ? null : AppRoutes.home,
+        builder: (_, _) => const MyPortfolioPage(),
+      ),
+      // Every School user has a profile; platform admins do not.
+      GoRoute(
+        path: AppRoutes.myProfile,
+        redirect: (_, _) => auth.state.profile?.isPlatformAdmin == true ? AppRoutes.home : null,
+        builder: (_, _) => const MyProfilePage(),
       ),
     ],
   );

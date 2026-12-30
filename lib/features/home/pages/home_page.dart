@@ -106,6 +106,13 @@ class _HomePageState extends State<HomePage> {
       case 'library':
         context.push(AppRoutes.library);
         return;
+      // Students open their own record; staff still get the permissions sheet below.
+      case 'student-insights' when profile.isStudent:
+        context.push(AppRoutes.myInsights);
+        return;
+      case 'student-portfolio' when profile.isStudent:
+        context.push(AppRoutes.myPortfolio);
+        return;
     }
     final granted = item.grantedPermissions(profile);
     showModalBottomSheet<void>(
@@ -120,7 +127,13 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  /// School users go straight to My Profile. Platform admins have no School profile, so they
+  /// keep the access sheet (roles, refresh and sign out).
   void _openProfileSheet(UserProfile profile) {
+    if (!profile.isPlatformAdmin) {
+      context.push(AppRoutes.myProfile);
+      return;
+    }
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
