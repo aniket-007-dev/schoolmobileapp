@@ -113,6 +113,13 @@ class _HomePageState extends State<HomePage> {
       case 'student-portfolio' when profile.isStudent:
         context.push(AppRoutes.myPortfolio);
         return;
+      // Staff pick a student first.
+      case 'student-insights':
+        context.push(AppRoutes.studentInsightsPicker);
+        return;
+      case 'student-portfolio':
+        context.push(AppRoutes.studentPortfolioPicker);
+        return;
     }
     final granted = item.grantedPermissions(profile);
     showModalBottomSheet<void>(

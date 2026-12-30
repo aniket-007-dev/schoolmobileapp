@@ -23,6 +23,7 @@ import 'package:school_erp_app/features/profile/pages/my_profile_page.dart';
 import 'package:school_erp_app/features/standards/pages/standards_page.dart';
 import 'package:school_erp_app/features/student_progress/pages/my_insights_page.dart';
 import 'package:school_erp_app/features/student_progress/pages/my_portfolio_page.dart';
+import 'package:school_erp_app/features/student_progress/pages/student_picker_page.dart';
 
 /// Route graph with the sign-in guard. The guard reads [AuthSessionCubit.state] and runs again
 /// whenever the cubit emits (refreshListenable), so sign in, sign out and an expired session all
@@ -113,6 +114,29 @@ GoRouter buildRouter(AuthSessionCubit auth) {
         redirect: (_, _) => auth.state.profile?.isStudent == true ? null : AppRoutes.home,
         builder: (_, _) => const MyPortfolioPage(),
       ),
+      // Staff screens for any student they may see. The backend also checks location.
+      GoRoute(
+        path: AppRoutes.studentInsightsPicker,
+        redirect: (_, _) => _canReadStudents(auth, 'student_insights:read') ? null : AppRoutes.home,
+        builder: (_, _) => const StudentPickerPage(view: StudentProgressView.insights),
+        routes: [
+          GoRoute(
+            path: ':studentId',
+            builder: (_, state) => MyInsightsPage(studentId: state.pathParameters['studentId']),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: AppRoutes.studentPortfolioPicker,
+        redirect: (_, _) => _canReadStudents(auth, 'student_portfolio:read') ? null : AppRoutes.home,
+        builder: (_, _) => const StudentPickerPage(view: StudentProgressView.portfolio),
+        routes: [
+          GoRoute(
+            path: ':studentId',
+            builder: (_, state) => MyPortfolioPage(studentId: state.pathParameters['studentId']),
+          ),
+        ],
+      ),
       // Every School user has a profile; platform admins do not.
       GoRoute(
         path: AppRoutes.myProfile,
@@ -121,6 +145,14 @@ GoRouter buildRouter(AuthSessionCubit auth) {
       ),
     ],
   );
+}
+
+/// Staff with the module permission (or the general student read permission) only.
+bool _canReadStudents(AuthSessionCubit auth, String permission) {
+  final profile = auth.state.profile;
+  return profile != null &&
+      profile.isStaff &&
+      profile.hasAnyPermission([permission, 'students:read']);
 }
 
 /// Pure, so it can be unit tested without building any screen.

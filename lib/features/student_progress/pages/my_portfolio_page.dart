@@ -6,16 +6,19 @@ import 'package:school_erp_app/core/utils/date_format.dart';
 import 'package:school_erp_app/core/widgets/charts.dart';
 import 'package:school_erp_app/core/widgets/section_views.dart';
 import 'package:school_erp_app/core/widgets/swipe_up_back_bar.dart';
+import 'package:school_erp_app/features/student_progress/bloc/portfolio_cubit.dart';
 import 'package:school_erp_app/features/student_progress/data/student_progress_models.dart';
 import 'package:school_erp_app/features/student_progress/repository/student_progress_repository.dart';
+import 'package:school_erp_app/features/student_progress/widgets/add_portfolio_entry_sheet.dart';
 import 'package:school_erp_app/features/student_progress/widgets/progress_widgets.dart';
 
-typedef MyPortfolioCubit = LoadCubit<MyPortfolio>;
-
-/// The logged-in student's portfolio timeline, with a chart of entries by type. Read-only:
-/// teachers add entries from the website.
+/// A portfolio timeline with a chart of entries by type. With no [studentId] it shows the
+/// signed-in student's own, read-only portfolio. Staff pass the student they picked, and can
+/// add or delete entries when their role allows it.
 class MyPortfolioPage extends StatelessWidget {
-  const MyPortfolioPage({super.key});
+  const MyPortfolioPage({super.key, this.studentId});
+
+  final String? studentId;
 
   @override
   Widget build(BuildContext context) {
@@ -23,9 +26,8 @@ class MyPortfolioPage extends StatelessWidget {
     if (session == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-    final repository = context.read<StudentProgressRepository>();
     return BlocProvider(
-      create: (_) => MyPortfolioCubit(() => repository.fetchMyPortfolio(session))..load(),
+      create: (_) => PortfolioCubit(context.read<StudentProgressRepository>(), session, studentId)..load(),
       child: const _MyPortfolioView(),
     );
   }
@@ -42,19 +44,59 @@ class _MyPortfolioViewState extends State<_MyPortfolioView> {
   /// Null shows every category.
   String? _category;
 
+  void _toast(String message) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
+
+  Future<void> _addEntry() async {
+    final added = await showAddPortfolioEntrySheet(context, context.read<PortfolioCubit>());
+    if (added && mounted) _toast('Entry added.');
+  }
+
+  Future<void> _deleteEntry(PortfolioEntry entry) async {
+    final cubit = context.read<PortfolioCubit>();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete entry?'),
+        content: Text('"${entry.title}" will be removed from this portfolio.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final error = await cubit.deleteEntry(entry.id);
+    if (mounted) _toast(error ?? 'Entry deleted.');
+  }
+
   @override
   Widget build(BuildContext context) {
-    return BlocConsumer<MyPortfolioCubit, LoadState<MyPortfolio>>(
+    final profile = context.select((AuthSessionCubit c) => c.state.profile);
+    final isStaffView = context.read<PortfolioCubit>().studentId != null;
+    final canAdd = isStaffView &&
+        (profile?.hasAnyPermission(const ['student_portfolio:create', 'students:update']) ?? false);
+    final canDelete = isStaffView &&
+        (profile?.hasAnyPermission(const ['student_portfolio:delete', 'students:update']) ?? false);
+    return BlocConsumer<PortfolioCubit, LoadState<MyPortfolio>>(
       listenWhen: (prev, next) => next.hasError && next.data != null && prev.error != next.error,
       listener: (context, state) => ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(state.error))),
       builder: (context, state) {
-        final cubit = context.read<MyPortfolioCubit>();
+        final cubit = context.read<PortfolioCubit>();
         final data = state.data;
         return Scaffold(
+          floatingActionButton: canAdd && data != null
+              ? FloatingActionButton.extended(
+                  onPressed: _addEntry,
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add entry'),
+                )
+              : null,
           appBar: AppBar(
-            title: const Text('My Portfolio'),
+            title: Text(isStaffView ? 'Student Portfolio' : 'My Portfolio'),
             actions: [
               IconButton(
                 tooltip: 'Refresh',
@@ -69,7 +111,7 @@ class _MyPortfolioViewState extends State<_MyPortfolioView> {
             (null, _, _) => const Center(child: CircularProgressIndicator()),
             (final MyPortfolio portfolio, _, _) => RefreshIndicator(
                 onRefresh: cubit.load,
-                child: _buildBody(context, portfolio),
+                child: _buildBody(context, portfolio, canDelete: canDelete),
               ),
           },
           bottomNavigationBar: SwipeUpBackBar(onBack: () => Navigator.of(context).maybePop()),
@@ -78,7 +120,7 @@ class _MyPortfolioViewState extends State<_MyPortfolioView> {
     );
   }
 
-  Widget _buildBody(BuildContext context, MyPortfolio portfolio) {
+  Widget _buildBody(BuildContext context, MyPortfolio portfolio, {required bool canDelete}) {
     final colors = Theme.of(context).colorScheme;
     final visible = _category == null
         ? portfolio.entries
@@ -99,7 +141,7 @@ class _MyPortfolioViewState extends State<_MyPortfolioView> {
         const SizedBox(height: 12),
         SectionCard(
           title: 'Entries by type',
-          subtitle: 'Includes events the School adds, such as your enrolment',
+          subtitle: 'Includes events the School adds, such as enrolment',
           child: Row(
             children: [
               DonutChart(
@@ -142,7 +184,14 @@ class _MyPortfolioViewState extends State<_MyPortfolioView> {
             ),
           )
         else
-          for (final entry in visible) _TimelineTile(entry: entry),
+          for (final entry in visible)
+            _TimelineTile(
+              entry: entry,
+              // System events (enrolment, change requests) are not stored entries.
+              onDelete: canDelete && !entry.isSystem ? () => _deleteEntry(entry) : null,
+            ),
+        // Keep the last entry clear of the Add entry button.
+        const SizedBox(height: 72),
       ],
     );
   }
@@ -163,9 +212,10 @@ class _FilterChip extends StatelessWidget {
 }
 
 class _TimelineTile extends StatelessWidget {
-  const _TimelineTile({required this.entry});
+  const _TimelineTile({required this.entry, this.onDelete});
 
   final PortfolioEntry entry;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -204,6 +254,12 @@ class _TimelineTile extends StatelessWidget {
                 ],
               ),
             ),
+            if (onDelete != null)
+              IconButton(
+                tooltip: 'Delete entry',
+                onPressed: onDelete,
+                icon: Icon(Icons.delete_outline, color: colors.error),
+              ),
           ],
         ),
       ),

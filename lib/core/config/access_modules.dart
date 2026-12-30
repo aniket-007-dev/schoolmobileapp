@@ -31,7 +31,11 @@ class AccessModuleItem {
   /// Resource prefixes (e.g. `students:`) or exact codes used to show granted actions.
   final List<String> resourcePrefixes;
 
+  /// Modules that stay on the website only and are never shown in the app, for any login.
+  static const webOnlyKeys = {'admissions', 'id-cards'};
+
   bool isVisibleTo(UserProfile profile) {
+    if (webOnlyKeys.contains(key)) return false;
     if (key == 'employee-attendance') return profile.isEmployee;
     if (key == 'my-fees') return !profile.isPlatformAdmin && profile.isStudent;
     // A student always sees their own Insights and Portfolio; staff still need the permission.

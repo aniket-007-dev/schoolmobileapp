@@ -25,6 +25,12 @@ abstract final class AppRoutes {
   static const myInsights = '/my-insights';
   static const myPortfolio = '/my-portfolio';
 
+  /// Staff: pick a student, then open that student's Insights or Portfolio.
+  static const studentInsightsPicker = '/students/insights';
+  static const studentPortfolioPicker = '/students/portfolio';
+  static String studentInsights(String studentId) => '$studentInsightsPicker/$studentId';
+  static String studentPortfolio(String studentId) => '$studentPortfolioPicker/$studentId';
+
   /// The signed-in user's own profile (view and edit contact details).
   static const myProfile = '/my-profile';
 }

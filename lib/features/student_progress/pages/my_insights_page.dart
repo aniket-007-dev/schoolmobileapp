@@ -16,7 +16,10 @@ typedef MyInsightsCubit = LoadCubit<MyInsights>;
 
 /// The logged-in student's attendance, exam results and portfolio, shown as charts.
 class MyInsightsPage extends StatelessWidget {
-  const MyInsightsPage({super.key});
+  const MyInsightsPage({super.key, this.studentId});
+
+  /// Null shows the signed-in student's own record; staff pass the student they picked.
+  final String? studentId;
 
   @override
   Widget build(BuildContext context) {
@@ -25,15 +28,20 @@ class MyInsightsPage extends StatelessWidget {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final repository = context.read<StudentProgressRepository>();
+    final id = studentId;
     return BlocProvider(
-      create: (_) => MyInsightsCubit(() => repository.fetchMyInsights(session))..load(),
-      child: const _MyInsightsView(),
+      create: (_) => MyInsightsCubit(
+        () => id == null ? repository.fetchMyInsights(session) : repository.fetchStudentInsights(session, id),
+      )..load(),
+      child: _MyInsightsView(studentId: id),
     );
   }
 }
 
 class _MyInsightsView extends StatelessWidget {
-  const _MyInsightsView();
+  const _MyInsightsView({required this.studentId});
+
+  final String? studentId;
 
   @override
   Widget build(BuildContext context) {
@@ -48,7 +56,7 @@ class _MyInsightsView extends StatelessWidget {
         final data = state.data;
         return Scaffold(
           appBar: AppBar(
-            title: const Text('My Insights'),
+            title: Text(studentId == null ? 'My Insights' : 'Student Insights'),
             actions: [
               IconButton(
                 tooltip: 'Refresh',
@@ -63,7 +71,7 @@ class _MyInsightsView extends StatelessWidget {
             (null, _, _) => const Center(child: CircularProgressIndicator()),
             (final MyInsights insights, _, _) => RefreshIndicator(
                 onRefresh: cubit.load,
-                child: _InsightsBody(insights: insights),
+                child: _InsightsBody(insights: insights, studentId: studentId),
               ),
           },
           bottomNavigationBar: SwipeUpBackBar(onBack: () => Navigator.of(context).maybePop()),
@@ -74,9 +82,10 @@ class _MyInsightsView extends StatelessWidget {
 }
 
 class _InsightsBody extends StatelessWidget {
-  const _InsightsBody({required this.insights});
+  const _InsightsBody({required this.insights, required this.studentId});
 
   final MyInsights insights;
+  final String? studentId;
 
   @override
   Widget build(BuildContext context) {
@@ -118,7 +127,11 @@ class _InsightsBody extends StatelessWidget {
         const SizedBox(height: 12),
         _ExamSection(exams: exams),
         const SizedBox(height: 12),
-        _PortfolioSection(total: insights.portfolioTotal, categories: insights.portfolioCategories),
+        _PortfolioSection(
+          total: insights.portfolioTotal,
+          categories: insights.portfolioCategories,
+          studentId: studentId,
+        ),
       ],
     );
   }
@@ -234,7 +247,7 @@ class _ExamSection extends StatelessWidget {
     if (exams.isEmpty) {
       return const SectionCard(
         title: 'Exam results',
-        child: SectionEmptyText('Your results will appear here once an exam is published.'),
+        child: SectionEmptyText('Results will appear here once an exam is published.'),
       );
     }
     final theme = Theme.of(context);
@@ -272,20 +285,22 @@ class _ExamSection extends StatelessWidget {
 }
 
 class _PortfolioSection extends StatelessWidget {
-  const _PortfolioSection({required this.total, required this.categories});
+  const _PortfolioSection({required this.total, required this.categories, required this.studentId});
 
   final int total;
   final Map<String, int> categories;
+  final String? studentId;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final id = studentId;
     final openButton = Align(
       alignment: Alignment.centerRight,
       child: TextButton.icon(
-        onPressed: () => context.push(AppRoutes.myPortfolio),
+        onPressed: () => context.push(id == null ? AppRoutes.myPortfolio : AppRoutes.studentPortfolio(id)),
         icon: const Icon(Icons.arrow_forward),
-        label: const Text('Open my portfolio'),
+        label: Text(id == null ? 'Open my portfolio' : 'Open portfolio'),
       ),
     );
     if (total == 0) {
@@ -293,7 +308,7 @@ class _PortfolioSection extends StatelessWidget {
         title: 'Portfolio',
         child: Column(
           children: [
-            const SectionEmptyText('Achievements and activities your teachers add will show here.'),
+            const SectionEmptyText('Achievements and activities teachers add will show here.'),
             openButton,
           ],
         ),
@@ -309,7 +324,7 @@ class _PortfolioSection extends StatelessWidget {
     ];
     return SectionCard(
       title: 'Portfolio',
-      subtitle: 'Entries your teachers added, by type',
+      subtitle: 'Entries teachers added, by type',
       child: Column(
         children: [
           Row(

@@ -279,3 +279,56 @@ class MyPortfolio extends Equatable {
   @override
   List<Object?> get props => [student, entries, categories];
 }
+
+
+/// One row of the staff student picker, from `GET students`.
+class StudentListItem extends Equatable {
+  const StudentListItem({
+    required this.id,
+    required this.firstName,
+    required this.lastName,
+    this.admissionNo = '',
+    this.rollNumber = '',
+    this.className = '',
+    this.section = '',
+  });
+
+  factory StudentListItem.fromJson(Map<String, Object?> json) {
+    final profile = _map(json['profile']);
+    final schoolClass = _map(profile['schoolClass']);
+    return StudentListItem(
+      id: _str(json['id']),
+      firstName: _str(json['firstName']),
+      lastName: _str(json['lastName']),
+      admissionNo: _str(profile['admissionNo']),
+      rollNumber: _str(profile['rollNumber']),
+      className: _str(schoolClass['name']),
+      section: _str(schoolClass['section']),
+    );
+  }
+
+  final String id;
+  final String firstName;
+  final String lastName;
+  final String admissionNo;
+  final String rollNumber;
+  final String className;
+  final String section;
+
+  String get fullName => '$firstName $lastName'.trim();
+
+  String get initials {
+    final value = [firstName, lastName].where((part) => part.isNotEmpty).map((part) => part[0]).join();
+    return value.isEmpty ? '?' : value.toUpperCase();
+  }
+
+  /// `Class 5 - A · Adm. ADM-1 · Roll 7`, skipping parts that are not set.
+  String get detailLine => [
+        [className, section].where((part) => part.isNotEmpty).join(' - '),
+        if (admissionNo.isNotEmpty) 'Adm. $admissionNo',
+        if (rollNumber.isNotEmpty) 'Roll $rollNumber',
+      ].where((part) => part.isNotEmpty).join(' · ');
+
+  @override
+  List<Object?> get props => [id, firstName, lastName, admissionNo, rollNumber, className, section];
+}
