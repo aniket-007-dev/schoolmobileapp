@@ -87,14 +87,28 @@ void main() {
     expect(find.text('Academics Body'), findsOneWidget);
     expect(find.byType(AppFooter), findsOneWidget);
     expect(find.byKey(const ValueKey('taskbar-back-handle')), findsNothing);
+    // Secondary module screens must not falsely highlight Home or Dashboard.
+    expect(find.descendant(of: find.byType(AppFooter), matching: find.text('Home')), findsNothing);
+    expect(find.descendant(of: find.byType(AppFooter), matching: find.text('Dashboard')), findsNothing);
+    expect(find.descendant(of: find.byType(AppFooter), matching: find.text('Leave')), findsNothing);
+    expect(find.descendant(of: find.byType(AppFooter), matching: find.text('Profile')), findsNothing);
 
     router.pop();
     await tester.pumpAndSettle();
     expect(find.text('Home Body'), findsOneWidget);
 
-    // Tapping the Profile icon in the footer opens the dedicated My Profile screen for school users.
+    // Tapping the Profile icon in the footer opens My Profile and highlights Profile instead of Home.
     await tester.tap(find.byIcon(Icons.person_outline));
     await tester.pumpAndSettle();
     expect(find.text('My Profile Screen'), findsOneWidget);
+    expect(find.descendant(of: find.byType(AppFooter), matching: find.text('Profile')), findsOneWidget);
+    expect(find.descendant(of: find.byType(AppFooter), matching: find.text('Home')), findsNothing);
+    expect(find.descendant(of: find.byType(AppFooter), matching: find.text('Dashboard')), findsNothing);
+
+    // Popping back restores the Dashboard active state in the footer.
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byType(AppFooter), matching: find.text('Dashboard')), findsOneWidget);
+    expect(find.descendant(of: find.byType(AppFooter), matching: find.text('Profile')), findsNothing);
   });
 }

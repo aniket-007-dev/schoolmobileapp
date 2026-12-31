@@ -105,17 +105,31 @@ class _AppFooterShellState extends State<AppFooterShell> {
     return null;
   }
 
-  AppFooterTab _resolveActiveTab(String location, AppFooterTab homeTab) {
+  String _currentLocation(BuildContext context) {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      final config = router.routerDelegate.currentConfiguration;
+      if (config.isNotEmpty) {
+        final matched = config.last.matchedLocation;
+        if (matched.isNotEmpty) return matched;
+      }
+      final uriPath = config.uri.path;
+      if (uriPath.isNotEmpty) return uriPath;
+    }
+    return widget.location;
+  }
+
+  AppFooterTab? _resolveActiveTab(String location, AppFooterTab homeTab) {
     if (location == AppRoutes.home) return homeTab;
     if (location == AppRoutes.myFees) return AppFooterTab.myFees;
     if (location.startsWith('/leaves/')) return AppFooterTab.leave;
     if (location == AppRoutes.myProfile) return AppFooterTab.profile;
-    return AppFooterTab.home;
+    return null;
   }
 
-  void _openProfileSheet(UserProfile profile) {
+  void _openProfileSheet(UserProfile profile, String currentLocation) {
     if (!profile.isPlatformAdmin) {
-      if (widget.location != AppRoutes.myProfile) {
+      if (currentLocation != AppRoutes.myProfile) {
         context.push(AppRoutes.myProfile);
       }
       return;
@@ -137,17 +151,22 @@ class _AppFooterShellState extends State<AppFooterShell> {
   @override
   Widget build(BuildContext context) {
     final profile = context.select((AuthSessionCubit cubit) => cubit.state.profile);
+    final routerDelegate = GoRouter.maybeOf(context)?.routerDelegate;
+    final listenable = routerDelegate == null
+        ? _controller
+        : Listenable.merge([_controller, routerDelegate]);
     final mediaQuery = MediaQuery.of(context);
     final keyboardOpen = mediaQuery.viewInsets.bottom > 0;
 
     return AppFooterShellScope(
       controller: _controller,
       child: ListenableBuilder(
-        listenable: _controller,
+        listenable: listenable,
         builder: (context, _) {
+          final currentLocation = _currentLocation(context);
           final showFooter = profile != null && !keyboardOpen && !_controller.drawerOpen;
           final leaveRoute = profile == null ? null : _leaveRouteFor(profile);
-          final activeTab = _resolveActiveTab(widget.location, _controller.homeTab);
+          final activeTab = _resolveActiveTab(currentLocation, _controller.homeTab);
           final childMediaQuery = showFooter
               ? mediaQuery.copyWith(
                   padding: mediaQuery.padding.copyWith(
@@ -176,31 +195,31 @@ class _AppFooterShellState extends State<AppFooterShell> {
                       hasMyFeesShortcut: profile.isStudent,
                       onHomeTap: () {
                         _controller.setHomeTab(AppFooterTab.home);
-                        if (widget.location != AppRoutes.home) {
+                        if (currentLocation != AppRoutes.home) {
                           context.go('${AppRoutes.home}?tab=modules');
                         }
                       },
                       onDashboardTap: () {
                         _controller.setHomeTab(AppFooterTab.dashboard);
-                        if (widget.location != AppRoutes.home) {
+                        if (currentLocation != AppRoutes.home) {
                           context.go('${AppRoutes.home}?tab=dashboard');
                         }
                       },
                       onLeaveTap: leaveRoute == null
                           ? null
                           : () {
-                              if (widget.location != leaveRoute) {
+                              if (currentLocation != leaveRoute) {
                                 context.push(leaveRoute);
                               }
                             },
                       onMyFeesTap: profile.isStudent
                           ? () {
-                              if (widget.location != AppRoutes.myFees) {
+                              if (currentLocation != AppRoutes.myFees) {
                                 context.push(AppRoutes.myFees);
                               }
                             }
                           : null,
-                      onProfileTap: () => _openProfileSheet(profile),
+                      onProfileTap: () => _openProfileSheet(profile, currentLocation),
                     ),
                   ),
                 ),
@@ -230,7 +249,7 @@ class AppFooter extends StatelessWidget {
   /// and screen-level action bars remain reachable above the floating footer.
   static const double reservedHeight = 72.0;
 
-  final AppFooterTab activeTab;
+  final AppFooterTab? activeTab;
   final bool hasLeave;
   final bool hasMyFeesShortcut;
   final VoidCallback onHomeTap;

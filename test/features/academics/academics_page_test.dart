@@ -147,6 +147,8 @@ void main() {
     expect(find.text('Class 9 - A'), findsOneWidget);
     expect(find.text('Roll 01 · ADM-2026-001'), findsOneWidget);
     expect(find.text('My Attendance (95.0%)'), findsOneWidget);
+    expect(find.text('Lesson Plans'), findsNothing);
+    expect(find.text('Teaching Materials'), findsNothing);
 
     final myResultsChip = find.text('My Results').last;
     await tester.ensureVisible(myResultsChip);

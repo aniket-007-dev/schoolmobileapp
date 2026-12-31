@@ -117,13 +117,21 @@ void main() {
       email: 'ananya@subvid.edu.in',
       userType: 'STUDENT',
       schoolName: 'Subhasgram Vidyalaya',
-      permissions: ['homework:read', 'syllabus:read', 'exams:read'],
+      permissions: [
+        'homework:read',
+        'syllabus:read',
+        'exams:read',
+        'lesson_planner:read',
+        'teaching_materials:read',
+      ],
     );
 
     final groups = filterAccessModules(studentProfile);
     final itemKeys = groups.expand((g) => g.items).map((i) => i.key).toList();
 
-    expect(itemKeys, containsAll(['my-fees', 'teaching-materials', 'leave-holidays']));
+    expect(itemKeys, containsAll(['my-fees', 'leave-holidays']));
+    expect(itemKeys, isNot(contains('lesson-planner')));
+    expect(itemKeys, isNot(contains('teaching-materials')));
     expect(itemKeys, isNot(contains('fee-management')));
     expect(itemKeys, isNot(contains('employee-attendance')));
     expect(itemKeys, isNot(contains('leave-apply')));

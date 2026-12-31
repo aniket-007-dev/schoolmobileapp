@@ -22,6 +22,7 @@ abstract final class AppRoutes {
   static const certificates = '/academics/certificates';
   static const standards = '/academics/standards';
   static const library = '/academics/library';
+  static const ptm = '/visitors/ptm';
 
   /// The logged-in student's own Insights and Portfolio.
   static const myInsights = '/my-insights';

@@ -201,6 +201,9 @@ class _HomePageState extends State<HomePage> {
       case 'library':
         context.push(AppRoutes.library);
         return;
+      case 'ptm':
+        context.push(AppRoutes.ptm);
+        return;
       // Students open their own record; staff still get the permissions sheet below.
       case 'student-insights' when profile.isStudent:
         context.push(AppRoutes.myInsights);
@@ -424,6 +427,19 @@ class _HomePageState extends State<HomePage> {
       pillFg: const Color(0xFF1D6242),
       iconBg: const Color(0xFFE8F1FD),
       iconFg: const Color(0xFF245494),
+    );
+    addIfPresent(
+      'ptm',
+      title: 'Parent-Teacher Meetings',
+      subtitle: profile.isStudent
+          ? 'Request meetings & ask teachers questions'
+          : 'Respond to requests & review students',
+      statusLabel: 'Ongoing',
+      category: _WorkflowFilter.ongoing,
+      pillBg: const Color(0xFFDDF1E4),
+      pillFg: const Color(0xFF1D6242),
+      iconBg: const Color(0xFFEDE8FA),
+      iconFg: const Color(0xFF523593),
     );
 
     return items;

@@ -23,6 +23,7 @@ import 'package:school_erp_app/features/leaves/pages/leave_types_page.dart';
 import 'package:school_erp_app/features/library/pages/library_page.dart';
 import 'package:school_erp_app/features/payroll/pages/my_payroll_page.dart';
 import 'package:school_erp_app/features/profile/pages/my_profile_page.dart';
+import 'package:school_erp_app/features/ptm/pages/ptm_page.dart';
 import 'package:school_erp_app/features/standards/pages/standards_page.dart';
 import 'package:school_erp_app/features/student_progress/pages/my_insights_page.dart';
 import 'package:school_erp_app/features/student_progress/pages/my_portfolio_page.dart';
@@ -148,6 +149,15 @@ GoRouter buildRouter(AuthSessionCubit auth) {
               return profile.hasPermission('library:read') ? null : AppRoutes.home;
             },
             builder: (_, _) => const LibraryPage(),
+          ),
+          GoRoute(
+            path: AppRoutes.ptm,
+            redirect: (_, _) {
+              final profile = auth.state.profile;
+              if (profile == null || profile.isPlatformAdmin) return AppRoutes.home;
+              return profile.hasPermission('ptm:read') ? null : AppRoutes.home;
+            },
+            builder: (_, _) => const PtmPage(),
           ),
           // Students only: both screens show the signed-in student's own record.
           GoRoute(

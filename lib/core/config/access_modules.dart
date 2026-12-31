@@ -44,10 +44,6 @@ class AccessModuleItem {
     if ((key == 'student-insights' || key == 'student-portfolio') && profile.isStudent) {
       return !profile.isPlatformAdmin;
     }
-    if (key == 'teaching-materials') {
-      return !profile.isPlatformAdmin &&
-          (profile.isStudent || profile.hasPermission('teaching_materials:read'));
-    }
     if (key == 'leave-holidays') {
       return !profile.isPlatformAdmin &&
           (profile.isStudent || profile.hasAnyPermission(anyPermissions));
@@ -595,6 +591,7 @@ const List<AccessModuleGroup> _moduleCatalog = [
         label: 'Lesson Planner',
         description: 'Lesson calendar and daily teaching plans',
         icon: Icons.edit_calendar_outlined,
+        staffOnly: true,
         permission: 'lesson_planner:read',
         resourcePrefixes: ['lesson_planner:'],
       ),
@@ -603,8 +600,17 @@ const List<AccessModuleGroup> _moduleCatalog = [
         label: 'Teaching Materials',
         description: 'Class notes, handouts and period study files',
         icon: Icons.folder_copy_outlined,
+        staffOnly: true,
         permission: 'teaching_materials:read',
         resourcePrefixes: ['teaching_materials:'],
+      ),
+      AccessModuleItem(
+        key: 'ptm',
+        label: 'Parent-Teacher Meetings',
+        description: 'Request meetings, ask questions and view teacher feedback',
+        icon: Icons.forum_outlined,
+        permission: 'ptm:read',
+        resourcePrefixes: ['ptm:'],
       ),
     ],
   ),

@@ -7,6 +7,7 @@ import 'package:school_erp_app/features/fees/repository/fee_repository.dart';
 import 'package:school_erp_app/features/library/repository/library_repository.dart';
 import 'package:school_erp_app/features/payroll/repository/payroll_repository.dart';
 import 'package:school_erp_app/features/profile/repository/profile_repository.dart';
+import 'package:school_erp_app/features/ptm/repository/ptm_repository.dart';
 import 'package:school_erp_app/features/standards/repository/standards_repository.dart';
 import 'package:school_erp_app/features/student_progress/repository/student_progress_repository.dart';
 import 'package:flutter/material.dart';
@@ -84,6 +85,7 @@ class _SchoolErpAppState extends State<SchoolErpApp> {
         RepositoryProvider(create: (_) => CertificatesRepository(widget.dependencies.api)),
         RepositoryProvider(create: (_) => StandardsRepository(widget.dependencies.api)),
         RepositoryProvider(create: (_) => LibraryRepository(widget.dependencies.api)),
+        RepositoryProvider(create: (_) => PtmRepository(widget.dependencies.api)),
         RepositoryProvider(create: (_) => StudentProgressRepository(widget.dependencies.api)),
         RepositoryProvider(create: (_) => ProfileRepository(widget.dependencies.api)),
       ],

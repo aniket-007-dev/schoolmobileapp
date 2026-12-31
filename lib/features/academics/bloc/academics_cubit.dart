@@ -165,7 +165,7 @@ class AcademicsCubit extends Cubit<AcademicsState> {
               : const <SyllabusItem>[];
           emit(state.copyWith(loading: false, syllabus: items));
         case AcademicsTab.lessons:
-          final items = _profile.hasPermission('lesson_planner:read') || _profile.isStudent
+          final items = !_profile.isStudent && _profile.hasPermission('lesson_planner:read')
               ? await _repository.fetchLessonPlans(_session, academicYearId: yearId)
               : const <LessonPlanItem>[];
           emit(state.copyWith(loading: false, lessonPlans: items));
