@@ -9,6 +9,8 @@ abstract final class AppRoutes {
 
   static const academics = '/academics';
   static const myFees = '/my-fees';
+  static const myPayroll = '/my-payroll';
+  static const expenseClaims = '/finance/expense-claims';
   static const attendance = '/employee-attendance';
   static const leaveApply = '/leaves/apply';
   static const leaveHistory = '/leaves/history';

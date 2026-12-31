@@ -3,7 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:school_erp_app/core/session/auth_session_cubit.dart';
 import 'package:school_erp_app/core/utils/date_format.dart';
 import 'package:school_erp_app/core/widgets/section_views.dart';
-import 'package:school_erp_app/core/widgets/swipe_up_back_bar.dart';
 import 'package:school_erp_app/features/profile/bloc/my_profile_cubit.dart';
 import 'package:school_erp_app/features/profile/data/my_profile_models.dart';
 import 'package:school_erp_app/features/profile/pages/edit_profile_page.dart';
@@ -72,7 +71,6 @@ class _MyProfileView extends StatelessWidget {
                 child: _ProfileBody(profile: loaded, onEdit: canEdit ? () => _openEditor(context) : null),
               ),
           },
-          bottomNavigationBar: SwipeUpBackBar(onBack: () => Navigator.of(context).maybePop()),
         );
       },
     );
@@ -94,7 +92,12 @@ class _ProfileBody extends StatelessWidget {
         : TextButton.icon(onPressed: onEdit, icon: const Icon(Icons.edit_outlined, size: 18), label: const Text('Edit'));
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        12,
+        16,
+        24 + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         _ProfileHeader(profile: profile),
         const SizedBox(height: 12),

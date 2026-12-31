@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:school_erp_app/core/network/api_exception.dart';
 import 'package:school_erp_app/core/session/auth_session_cubit.dart';
-import 'package:school_erp_app/core/widgets/swipe_up_back_bar.dart';
 import 'package:school_erp_app/features/leaves/data/leave_models.dart';
 import 'package:school_erp_app/features/leaves/repository/leave_repository.dart';
 
@@ -373,7 +372,6 @@ class _LeaveBalancePageState extends State<LeaveBalancePage> {
           ),
         ],
       ),
-      bottomNavigationBar: SwipeUpBackBar(onBack: () => Navigator.of(context).maybePop()),
     );
   }
 
@@ -389,7 +387,12 @@ class _LeaveBalancePageState extends State<LeaveBalancePage> {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        10,
+        16,
+        24 + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         for (final item in balances)
           Padding(
@@ -462,7 +465,12 @@ class _LeaveBalancePageState extends State<LeaveBalancePage> {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        10,
+        16,
+        24 + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         for (final staff in rows)
           Padding(

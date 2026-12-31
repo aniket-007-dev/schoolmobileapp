@@ -42,7 +42,12 @@ class _TimetableTabViewState extends State<TimetableTabView> {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        12,
+        16,
+        24 + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         if (data.scopeLabel.isNotEmpty)
           Padding(
@@ -144,7 +149,12 @@ class AttendanceTabView extends StatelessWidget {
     if (profile.isStudent) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: EdgeInsets.fromLTRB(
+        16,
+        12,
+        16,
+        24 + MediaQuery.paddingOf(context).bottom,
+      ),
         children: [
           Card(
             color: colors.primaryContainer.withValues(alpha: 0.45),
@@ -215,7 +225,12 @@ class AttendanceTabView extends StatelessWidget {
     final classes = att.assignedClasses;
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        12,
+        16,
+        24 + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         Text(
           'My Assigned Classes for Attendance (${classes.length})',

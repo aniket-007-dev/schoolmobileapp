@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:school_erp_app/core/session/auth_session_cubit.dart';
-import 'package:school_erp_app/core/widgets/swipe_up_back_bar.dart';
 import 'package:school_erp_app/features/academics/bloc/academics_cubit.dart';
 import 'package:school_erp_app/features/academics/repository/academics_repository.dart';
 import 'package:school_erp_app/features/academics/widgets/academics_curriculum_tabs.dart';
@@ -133,9 +132,6 @@ class _AcademicsView extends StatelessWidget {
                           ),
               ),
             ],
-          ),
-          bottomNavigationBar: SwipeUpBackBar(
-            onBack: () => Navigator.of(context).maybePop(),
           ),
         );
       },

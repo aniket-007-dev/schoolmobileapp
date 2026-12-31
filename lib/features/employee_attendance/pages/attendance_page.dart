@@ -3,6 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:school_erp_app/app/routes.dart';
 import 'package:school_erp_app/core/session/auth_session_cubit.dart';
+import 'package:school_erp_app/core/session/auth_session_state.dart';
+import 'package:school_erp_app/core/session/session.dart';
 
 import '../bloc/attendance_cubit.dart';
 import '../data/attendance.dart';
@@ -10,90 +12,165 @@ import '../repository/attendance_repository.dart';
 
 String duration(int minutes) => '${minutes ~/ 60}h ${minutes % 60}m';
 
-class _AttendanceScope extends StatelessWidget {
-  const _AttendanceScope(this.content);
+class _AttendanceScope extends StatefulWidget {
+  const _AttendanceScope(this.content, {this.cubit});
+
   final Widget Function(BuildContext, Attendance) content;
+  final AttendanceCubit? cubit;
+
+  @override
+  State<_AttendanceScope> createState() => _AttendanceScopeState();
+}
+
+class _AttendanceScopeState extends State<_AttendanceScope>
+    with AutomaticKeepAliveClientMixin {
+  AttendanceCubit? _ownedCubit;
+  Session? _ownedSession;
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncOwnedCubit();
+  }
+
+  @override
+  void didUpdateWidget(covariant _AttendanceScope oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.cubit != widget.cubit) {
+      _syncOwnedCubit();
+    }
+  }
+
+  void _syncOwnedCubit() {
+    if (widget.cubit != null) {
+      _ownedCubit?.close();
+      _ownedCubit = null;
+      _ownedSession = null;
+      return;
+    }
+    final auth = context.read<AuthSessionCubit>().state;
+    if (auth.profile?.isEmployee != true || auth.session == null) {
+      _ownedCubit?.close();
+      _ownedCubit = null;
+      _ownedSession = null;
+      return;
+    }
+    if (_ownedCubit == null || _ownedSession != auth.session) {
+      _ownedCubit?.close();
+      _ownedSession = auth.session;
+      _ownedCubit = AttendanceCubit(
+        context.read<AttendanceRepository>(),
+        auth.session!,
+      )..load();
+    }
+  }
+
+  @override
+  void dispose() {
+    _ownedCubit?.close();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final auth = context.watch<AuthSessionCubit>().state;
     if (auth.profile?.isEmployee != true || auth.session == null) {
       return const SizedBox.shrink();
     }
-    return BlocProvider(
-      key: ValueKey(auth.session),
-      create: (_) =>
-          AttendanceCubit(context.read<AttendanceRepository>(), auth.session!)
-            ..load(),
-      child: BlocConsumer<AttendanceCubit, AttendanceState>(
-        listenWhen: (_, state) => state.punchError != null,
-        listener: (context, state) {
-          final colors = Theme.of(context).colorScheme;
-          ScaffoldMessenger.of(context)
-            ..removeCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(
-                behavior: SnackBarBehavior.floating,
-                width: MediaQuery.sizeOf(context).width.clamp(0.0, 408.0) - 32,
-                duration: const Duration(seconds: 4),
-                backgroundColor: colors.errorContainer,
-                showCloseIcon: true,
-                closeIconColor: colors.onErrorContainer,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                content: Row(
-                  children: [
-                    Icon(
-                      Icons.error_outline,
-                      size: 20,
-                      color: colors.onErrorContainer,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        state.punchError!,
-                        style: TextStyle(color: colors.onErrorContainer),
+    final activeCubit = widget.cubit ?? _ownedCubit;
+    if (activeCubit == null) {
+      return const SizedBox.shrink();
+    }
+    return BlocListener<AuthSessionCubit, AuthSessionState>(
+      listenWhen: (prev, curr) =>
+          prev.session != curr.session ||
+          prev.profile?.isEmployee != curr.profile?.isEmployee,
+      listener: (_, _) {
+        if (widget.cubit == null && mounted) {
+          setState(_syncOwnedCubit);
+        }
+      },
+      child: BlocProvider<AttendanceCubit>.value(
+        value: activeCubit,
+        child: BlocConsumer<AttendanceCubit, AttendanceState>(
+          listenWhen: (_, state) => state.punchError != null,
+          listener: (context, state) {
+            final colors = Theme.of(context).colorScheme;
+            ScaffoldMessenger.of(context)
+              ..removeCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(
+                  behavior: SnackBarBehavior.floating,
+                  width: MediaQuery.sizeOf(context).width.clamp(0.0, 408.0) - 32,
+                  duration: const Duration(seconds: 4),
+                  backgroundColor: colors.errorContainer,
+                  showCloseIcon: true,
+                  closeIconColor: colors.onErrorContainer,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  content: Row(
+                    children: [
+                      Icon(
+                        Icons.error_outline,
+                        size: 20,
+                        color: colors.onErrorContainer,
                       ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-        },
-        builder: (context, state) {
-          final cubit = context.read<AttendanceCubit>();
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (state.busy) const LinearProgressIndicator(),
-              if (state.error != null)
-                Card(
-                  child: ListTile(
-                    title: Text(state.error!),
-                    trailing: IconButton(
-                      tooltip: 'Refresh attendance',
-                      onPressed: () => cubit.load(state.data?.month),
-                      icon: const Icon(Icons.refresh),
-                    ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          state.punchError!,
+                          style: TextStyle(color: colors.onErrorContainer),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              if (state.data != null)
-                AbsorbPointer(
-                  absorbing: state.busy,
-                  child: content(context, state.data!),
-                ),
-            ],
-          );
-        },
+              );
+          },
+          builder: (context, state) {
+            final cubit = context.read<AttendanceCubit>();
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (state.busy) const LinearProgressIndicator(),
+                if (state.error != null)
+                  Card(
+                    child: ListTile(
+                      title: Text(state.error!),
+                      trailing: IconButton(
+                        tooltip: 'Refresh attendance',
+                        onPressed: () => cubit.load(state.data?.month),
+                        icon: const Icon(Icons.refresh),
+                      ),
+                    ),
+                  ),
+                if (state.data != null)
+                  AbsorbPointer(
+                    absorbing: state.busy,
+                    child: widget.content(context, state.data!),
+                  ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
 }
 
 class EmployeePunchCard extends StatelessWidget {
-  const EmployeePunchCard({super.key});
+  const EmployeePunchCard({super.key, this.cubit});
+
+  final AttendanceCubit? cubit;
+
   @override
-  Widget build(BuildContext context) => _AttendanceScope((context, data) {
+  Widget build(BuildContext context) => _AttendanceScope(
+    (context, data) {
     final day = data.current;
     final working = day.openId != null;
     final colors = Theme.of(context).colorScheme;
@@ -209,7 +286,7 @@ class EmployeePunchCard extends StatelessWidget {
         ),
       ),
     );
-  });
+  }, cubit: cubit);
 }
 
 class PunchSlider extends StatefulWidget {
@@ -300,8 +377,14 @@ class AttendancePage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('My Attendance')),
       body: SafeArea(
+        bottom: false,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            16 + MediaQuery.paddingOf(context).bottom,
+          ),
           children: [
             Container(
               padding: const EdgeInsets.all(18),

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:school_erp_app/core/session/auth_session_cubit.dart';
-import 'package:school_erp_app/core/widgets/swipe_up_back_bar.dart';
 import 'package:school_erp_app/features/fees/bloc/my_fees_cubit.dart';
 import 'package:school_erp_app/features/fees/data/fee_models.dart';
 import 'package:school_erp_app/features/fees/repository/fee_repository.dart';
@@ -58,6 +57,7 @@ class _MyFeesViewState extends State<_MyFeesView> {
     final cubit = context.read<MyFeesCubit>();
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => BlocProvider.value(
@@ -223,7 +223,12 @@ class _MyFeesViewState extends State<_MyFeesView> {
       onRefresh: () => cubit.load(),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          12,
+          16,
+          24 + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
           _GatewayBanner(gateway: gateway),
           const SizedBox(height: 12),
@@ -325,6 +330,7 @@ class _MyFeesViewState extends State<_MyFeesView> {
                 onTapPayment: (payment) {
                   showModalBottomSheet<void>(
                     context: context,
+                    useRootNavigator: true,
                     isScrollControlled: true,
                     showDragHandle: true,
                     builder: (_) => FeeReceiptSheet(
@@ -894,6 +900,9 @@ class _BottomPayAndBackBar extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final showPayBar = assignment != null && assignment!.outstandingAmount > 0;
+    if (!showPayBar) {
+      return const SizedBox.shrink();
+    }
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -902,56 +911,49 @@ class _BottomPayAndBackBar extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SwipeUpBackHandle(onBack: () => Navigator.of(context).maybePop()),
-            if (showPayBar)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                child: Row(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            selectionSummary,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: colors.onSurfaceVariant,
-                            ),
-                          ),
-                          Text(
-                            formatInr(payableAmount),
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w800,
-                              color: colors.primary,
-                            ),
-                          ),
-                        ],
+                    Text(
+                      selectionSummary,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: colors.onSurfaceVariant,
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    FilledButton.icon(
-                      onPressed: onPayPressed,
-                      icon: submitting
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.credit_card_outlined, size: 18),
-                      label: Text(
-                        gateway != null ? 'Pay via ${gateway!.label}' : 'Gateway Unavailable',
+                    Text(
+                      formatInr(payableAmount),
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: colors.primary,
                       ),
                     ),
                   ],
                 ),
               ),
-          ],
+              const SizedBox(width: 12),
+              FilledButton.icon(
+                onPressed: onPayPressed,
+                icon: submitting
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.credit_card_outlined, size: 18),
+                label: Text(
+                  gateway != null ? 'Pay via ${gateway!.label}' : 'Gateway Unavailable',
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

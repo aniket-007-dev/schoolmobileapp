@@ -121,6 +121,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('11 modules'), findsOneWidget);
 
+      // Scrolling down and back up on a phone-sized viewport must not re-fetch attendance.
+      await tester.binding.setSurfaceSize(const Size(390, 640));
+      await tester.pumpAndSettle();
+      final scrollable = find.byType(ListView);
+      await tester.drag(scrollable, const Offset(0, -1200));
+      await tester.pumpAndSettle();
+      await tester.drag(scrollable, const Offset(0, 1200));
+      await tester.pumpAndSettle();
+      expect(find.text('Slide to Punch In'), findsOneWidget);
+      verify(() => attendance.fetch(session, null)).called(1);
+      await tester.binding.setSurfaceSize(const Size(800, 1100));
+      await tester.pumpAndSettle();
+
       // Open sidebar drawer and verify navigation groups, shortcuts, and all permitted modules.
       await tester.tap(find.byIcon(Icons.menu));
       await tester.pumpAndSettle();
@@ -157,82 +170,8 @@ void main() {
       expect(find.text('4 modules'), findsOneWidget);
       expect(find.text('Students'), findsNothing);
 
-      // Dragging the oval handle at the top of the bottom task bar upward acts as back.
-      final handle = find.byKey(const ValueKey('taskbar-back-handle'));
-      expect(handle, findsOneWidget);
-      await tester.drag(handle, const Offset(0, -40));
-      await tester.pumpAndSettle();
-      expect(find.text('All Modules'), findsOneWidget);
-      expect(find.text('11 modules'), findsOneWidget);
-    },
-  );
-
-  testWidgets(
-    'dragging the bottom oval handle upward pops back from a pushed page',
-    (tester) async {
-      await tester.binding.setSurfaceSize(const Size(800, 1100));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      final authRepo = _MockAuthRepository();
-      final sessionCubit = AuthSessionCubit(authRepo);
-      sessionCubit.signedIn(session, teacher);
-
-      final attendance = _MockAttendance();
-      when(() => attendance.fetch(session, null)).thenAnswer(
-        (_) async => Attendance({
-          'month': '2026-12',
-          'today': '2026-12-21',
-          'enabled': true,
-          'shift': {
-            'shiftName': 'General',
-            'shiftInTime': '09:00',
-            'shiftOutTime': '17:00',
-          },
-          'days': [
-            {
-              'date': '2026-12-21',
-              'status': '',
-              'sessions': <Map<String, dynamic>>[],
-            },
-          ],
-        }),
-      );
-      await tester.pumpWidget(
-        MultiRepositoryProvider(
-          providers: [
-            RepositoryProvider<AttendanceRepository>.value(value: attendance),
-            BlocProvider.value(value: sessionCubit),
-          ],
-          child: MaterialApp(
-            home: Builder(
-              builder: (context) => Scaffold(
-                body: Center(
-                  child: ElevatedButton(
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const HomePage(),
-                        ),
-                      );
-                    },
-                    child: const Text('Open'),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-
-      await tester.tap(find.text('Open'));
-      await tester.pumpAndSettle();
-      expect(find.text("Ready for Today's Tasks?"), findsOneWidget);
-
-      await tester.drag(
-        find.byKey(const ValueKey('taskbar-back-handle')),
-        const Offset(0, -40),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Open'), findsOneWidget);
+      // Confirm the removed oval back handle is not rendered above the footer.
+      expect(find.byKey(const ValueKey('taskbar-back-handle')), findsNothing);
     },
   );
 }

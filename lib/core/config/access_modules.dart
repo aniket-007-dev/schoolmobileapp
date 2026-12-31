@@ -13,6 +13,7 @@ class AccessModuleItem {
     this.audience = ModuleAudience.schoolUser,
     this.staffOnly = false,
     this.excludeCentralAdmin = false,
+    this.excludeTeacher = false,
     this.permission,
     this.anyPermissions = const [],
     this.resourcePrefixes = const [],
@@ -25,6 +26,7 @@ class AccessModuleItem {
   final ModuleAudience audience;
   final bool staffOnly;
   final bool excludeCentralAdmin;
+  final bool excludeTeacher;
   final String? permission;
   final List<String> anyPermissions;
 
@@ -54,6 +56,7 @@ class AccessModuleItem {
     if (audience == ModuleAudience.schoolUser && profile.isPlatformAdmin) return false;
     if (staffOnly && profile.userType.isNotEmpty && !profile.isStaff) return false;
     if (excludeCentralAdmin && profile.isCentralAdmin) return false;
+    if (excludeTeacher && profile.isTeacher && !profile.isCentralAdmin) return false;
     if (permission != null && !profile.hasPermission(permission!)) return false;
     if (anyPermissions.isNotEmpty && !profile.hasAnyPermission(anyPermissions)) return false;
     return true;
@@ -287,6 +290,7 @@ const List<AccessModuleGroup> _moduleCatalog = [
         label: 'My Payroll',
         description: 'View personal payslips and salary details',
         icon: Icons.receipt_long_outlined,
+        staffOnly: true,
         excludeCentralAdmin: true,
         permission: 'payroll:self',
         resourcePrefixes: ['payroll:self'],
@@ -438,6 +442,7 @@ const List<AccessModuleGroup> _moduleCatalog = [
         description: 'GST mapping, Tally export and reconciliation',
         icon: Icons.calculate_outlined,
         staffOnly: true,
+        excludeTeacher: true,
         permission: 'gst:read',
         resourcePrefixes: ['gst:'],
       ),
@@ -461,6 +466,7 @@ const List<AccessModuleGroup> _moduleCatalog = [
         description: 'Fixed assets and consumable inventory',
         icon: Icons.inventory_2_outlined,
         staffOnly: true,
+        excludeTeacher: true,
         permission: 'assets:read',
         resourcePrefixes: ['assets:'],
       ),
@@ -470,6 +476,7 @@ const List<AccessModuleGroup> _moduleCatalog = [
         description: 'Chart of accounts, journal entries and trial balance',
         icon: Icons.menu_book_outlined,
         staffOnly: true,
+        excludeTeacher: true,
         permission: 'ledger:read',
         resourcePrefixes: ['ledger:'],
       ),
@@ -479,6 +486,7 @@ const List<AccessModuleGroup> _moduleCatalog = [
         description: 'Vendors, bills and supplier payments',
         icon: Icons.request_quote_outlined,
         staffOnly: true,
+        excludeTeacher: true,
         permission: 'payables:read',
         resourcePrefixes: ['payables:'],
       ),
@@ -488,6 +496,7 @@ const List<AccessModuleGroup> _moduleCatalog = [
         description: 'TDS deductions, challans and GST returns',
         icon: Icons.gavel_outlined,
         staffOnly: true,
+        excludeTeacher: true,
         permission: 'compliance:read',
         resourcePrefixes: ['compliance:'],
       ),
@@ -551,6 +560,7 @@ const List<AccessModuleGroup> _moduleCatalog = [
         description: 'Curriculum competency standards',
         icon: Icons.fact_check_outlined,
         staffOnly: true,
+        excludeTeacher: true,
         permission: 'standards:read',
         resourcePrefixes: ['standards:'],
       ),

@@ -3,7 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:school_erp_app/app/routes.dart';
 import 'package:school_erp_app/core/session/auth_session_cubit.dart';
-import 'package:school_erp_app/core/widgets/swipe_up_back_bar.dart';
 import 'package:school_erp_app/features/leaves/bloc/leave_history_cubit.dart';
 import 'package:school_erp_app/features/leaves/data/leave_models.dart';
 import 'package:school_erp_app/features/leaves/repository/leave_repository.dart';
@@ -195,9 +194,6 @@ class _LeaveHistoryView extends StatelessWidget {
                           ),
               ),
             ],
-          ),
-          bottomNavigationBar: SwipeUpBackBar(
-            onBack: () => Navigator.of(context).maybePop(),
           ),
         );
       },

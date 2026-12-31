@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:school_erp_app/core/network/api_exception.dart';
 import 'package:school_erp_app/core/session/auth_session_cubit.dart';
-import 'package:school_erp_app/core/widgets/swipe_up_back_bar.dart';
 import 'package:school_erp_app/features/leaves/data/leave_models.dart';
 import 'package:school_erp_app/features/leaves/repository/leave_repository.dart';
 
@@ -379,7 +378,12 @@ class _LeaveTypesPageState extends State<LeaveTypesPage> {
                   onRefresh: _load,
                   child: ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 80),
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      12,
+                      16,
+                      80 + MediaQuery.paddingOf(context).bottom,
+                    ),
                     children: [
                       if (config!.academicYears.isNotEmpty) ...[
                         DropdownButtonFormField<String>(
@@ -454,7 +458,6 @@ class _LeaveTypesPageState extends State<LeaveTypesPage> {
                     ],
                   ),
                 ),
-      bottomNavigationBar: SwipeUpBackBar(onBack: () => Navigator.of(context).maybePop()),
     );
   }
 

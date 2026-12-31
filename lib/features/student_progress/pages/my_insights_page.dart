@@ -7,7 +7,6 @@ import 'package:school_erp_app/core/session/auth_session_cubit.dart';
 import 'package:school_erp_app/core/utils/date_format.dart';
 import 'package:school_erp_app/core/widgets/charts.dart';
 import 'package:school_erp_app/core/widgets/section_views.dart';
-import 'package:school_erp_app/core/widgets/swipe_up_back_bar.dart';
 import 'package:school_erp_app/features/student_progress/data/student_progress_models.dart';
 import 'package:school_erp_app/features/student_progress/repository/student_progress_repository.dart';
 import 'package:school_erp_app/features/student_progress/widgets/progress_widgets.dart';
@@ -74,7 +73,6 @@ class _MyInsightsView extends StatelessWidget {
                 child: _InsightsBody(insights: insights, studentId: studentId),
               ),
           },
-          bottomNavigationBar: SwipeUpBackBar(onBack: () => Navigator.of(context).maybePop()),
         );
       },
     );
@@ -91,7 +89,12 @@ class _InsightsBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final exams = insights.exams;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        12,
+        16,
+        24 + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         StudentHeaderCard(student: insights.student),
         const SizedBox(height: 12),

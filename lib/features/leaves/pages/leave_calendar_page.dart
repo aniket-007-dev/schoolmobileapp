@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:school_erp_app/core/network/api_exception.dart';
 import 'package:school_erp_app/core/session/auth_session_cubit.dart';
-import 'package:school_erp_app/core/widgets/swipe_up_back_bar.dart';
 import 'package:school_erp_app/features/leaves/data/leave_models.dart';
 import 'package:school_erp_app/features/leaves/repository/leave_repository.dart';
 
@@ -271,7 +270,12 @@ class _LeaveCalendarPageState extends State<LeaveCalendarPage> {
                         onRefresh: _load,
                         child: ListView(
                           physics: const AlwaysScrollableScrollPhysics(),
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                          padding: EdgeInsets.fromLTRB(
+                            16,
+                            8,
+                            16,
+                            24 + MediaQuery.paddingOf(context).bottom,
+                          ),
                           children: [
                             Wrap(
                               spacing: 8,
@@ -393,7 +397,6 @@ class _LeaveCalendarPageState extends State<LeaveCalendarPage> {
           ),
         ],
       ),
-      bottomNavigationBar: SwipeUpBackBar(onBack: () => Navigator.of(context).maybePop()),
     );
   }
 }

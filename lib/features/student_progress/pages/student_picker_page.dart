@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:school_erp_app/app/routes.dart';
 import 'package:school_erp_app/core/session/auth_session_cubit.dart';
 import 'package:school_erp_app/core/widgets/section_views.dart';
-import 'package:school_erp_app/core/widgets/swipe_up_back_bar.dart';
 import 'package:school_erp_app/features/student_progress/bloc/student_picker_cubit.dart';
 import 'package:school_erp_app/features/student_progress/repository/student_progress_repository.dart';
 
@@ -76,7 +75,9 @@ class _PickerView extends StatelessWidget {
                     padding: const EdgeInsets.all(16),
                     child: SectionEmptyText(
                       state.search.isEmpty
-                          ? 'No students at your locations yet.'
+                          ? (context.read<AuthSessionCubit>().state.profile?.isTeacher == true
+                              ? 'No students in your assigned timetable classes yet.'
+                              : 'No students at your locations yet.')
                           : 'No student matches "${state.search}".',
                     ),
                   );
@@ -90,7 +91,12 @@ class _PickerView extends StatelessWidget {
                   child: RefreshIndicator(
                     onRefresh: cubit.load,
                     child: ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                      padding: EdgeInsets.fromLTRB(
+                        16,
+                        4,
+                        16,
+                        24 + MediaQuery.paddingOf(context).bottom,
+                      ),
                       itemCount: state.students.length + (state.loadingMore ? 1 : 0),
                       separatorBuilder: (_, _) => const SizedBox(height: 8),
                       itemBuilder: (context, index) {
@@ -124,7 +130,6 @@ class _PickerView extends StatelessWidget {
           ),
         ],
       ),
-      bottomNavigationBar: SwipeUpBackBar(onBack: () => Navigator.of(context).maybePop()),
     );
   }
 }

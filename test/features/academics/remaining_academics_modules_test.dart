@@ -311,4 +311,79 @@ void main() {
     expect(find.text('Concepts of Physics'), findsOneWidget);
     expect(find.text('3/4'), findsOneWidget);
   });
+
+  testWidgets('LibraryPage hides Scan Desk and Members for teachers and shows only My Books and Catalog', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(430, 932));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    const teacher = UserProfile(
+      userId: 'teacher-1',
+      firstName: 'Demo',
+      lastName: 'Teacher',
+      email: 'teacher@subvid.edu.in',
+      userType: 'STAFF',
+      schoolName: 'Subhasgram Vidyalaya',
+      employeeId: 'TCH-01',
+      designation: 'Teacher',
+      teacherProfile: TeacherAcademicSummary(id: 'tp-1', employeeId: 'TCH-01'),
+      permissions: ['library:read'],
+    );
+    final authCubit = AuthSessionCubit(_MockAuthRepository())..signedIn(session, teacher);
+    addTearDown(authCubit.close);
+
+    final repo = _MockLibraryRepository();
+    when(() => repo.fetchOptions(session)).thenAnswer(
+      (_) async => const LibraryOptionsData(
+        kpis: LibraryKpis(
+          totalTitles: 12,
+          totalCopies: 30,
+          availableCopies: 28,
+          issuedCount: 1,
+          overdueCount: 0,
+        ),
+      ),
+    );
+    when(
+      () => repo.fetchLoans(
+        session,
+        status: any(named: 'status'),
+        search: any(named: 'search'),
+      ),
+    ).thenAnswer(
+      (_) async => const [
+        LibraryLoanItem(
+          id: 'loan-1',
+          issueNumber: 'ISS-2026-00001',
+          bookTitle: 'Discrete Mathematics',
+          accessionNumber: 'LIB-00005',
+          barcodeValue: 'LIB-00005',
+          borrowerName: 'Demo Teacher',
+          borrowerCode: 'TCH-01',
+          dueDate: '2027-01-10',
+          status: 'ISSUED',
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      MultiRepositoryProvider(
+        providers: [
+          RepositoryProvider<LibraryRepository>.value(value: repo),
+          BlocProvider.value(value: authCubit),
+        ],
+        child: const MaterialApp(home: LibraryPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Scan Desk'), findsNothing);
+    expect(find.text('Members'), findsNothing);
+    expect(find.text('Reservations'), findsNothing);
+    expect(find.text('My Books'), findsOneWidget);
+    expect(find.text('Catalog'), findsOneWidget);
+    expect(find.text('Discrete Mathematics'), findsOneWidget);
+    expect(find.textContaining('Demo Teacher (TCH-01)'), findsNothing);
+  });
 }
