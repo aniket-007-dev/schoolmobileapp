@@ -10,6 +10,7 @@ void main() {
       email: 'teacher@educript.local',
       userType: 'STAFF',
       schoolName: 'Subhasgram Vidyalaya',
+      employeeId: 'TCH-01',
       designation: 'Teacher',
       roles: [
         UserRoleSummary(
@@ -116,13 +117,21 @@ void main() {
       email: 'ananya@subvid.edu.in',
       userType: 'STUDENT',
       schoolName: 'Subhasgram Vidyalaya',
-      permissions: ['homework:read', 'syllabus:read', 'exams:read'],
+      permissions: [
+        'homework:read',
+        'syllabus:read',
+        'exams:read',
+        'lesson_planner:read',
+        'teaching_materials:read',
+      ],
     );
 
     final groups = filterAccessModules(studentProfile);
     final itemKeys = groups.expand((g) => g.items).map((i) => i.key).toList();
 
-    expect(itemKeys, containsAll(['my-fees', 'teaching-materials', 'leave-holidays']));
+    expect(itemKeys, containsAll(['my-fees', 'leave-holidays']));
+    expect(itemKeys, isNot(contains('lesson-planner')));
+    expect(itemKeys, isNot(contains('teaching-materials')));
     expect(itemKeys, isNot(contains('fee-management')));
     expect(itemKeys, isNot(contains('employee-attendance')));
     expect(itemKeys, isNot(contains('leave-apply')));
@@ -131,5 +140,40 @@ void main() {
     expect(itemKeys, isNot(contains('leave-types')));
     expect(itemKeys, isNot(contains('leave-calendar')));
     expect(itemKeys, isNot(contains('leave-requests')));
+  });
+
+  test('hides GST & Tally, Ledger, Payables, Compliance, Standards, and Assets & Stock for Teachers while keeping Library', () {
+    const teacherProfile = UserProfile(
+      firstName: 'Demo',
+      lastName: 'Teacher',
+      email: 'teacher@subvid.edu.in',
+      userType: 'STAFF',
+      schoolName: 'Subhasgram Vidyalaya',
+      employeeId: 'TCH-01',
+      designation: 'Teacher',
+      teacherProfile: TeacherAcademicSummary(id: 'tp-1', employeeId: 'TCH-01'),
+      permissions: [
+        'students:read',
+        'timetable:read',
+        'gst:read',
+        'ledger:read',
+        'payables:read',
+        'compliance:read',
+        'standards:read',
+        'assets:read',
+        'library:read',
+      ],
+    );
+
+    final itemKeys =
+        filterAccessModules(teacherProfile).expand((g) => g.items).map((i) => i.key).toList();
+
+    expect(itemKeys, containsAll(['students', 'timetable', 'employee-attendance', 'library']));
+    expect(itemKeys, isNot(contains('gst-tally')));
+    expect(itemKeys, isNot(contains('ledger')));
+    expect(itemKeys, isNot(contains('payables')));
+    expect(itemKeys, isNot(contains('compliance')));
+    expect(itemKeys, isNot(contains('standards')));
+    expect(itemKeys, isNot(contains('assets-stock')));
   });
 }

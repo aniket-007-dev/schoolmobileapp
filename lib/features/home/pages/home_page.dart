@@ -4,9 +4,13 @@ import 'package:go_router/go_router.dart';
 import 'package:school_erp_app/app/routes.dart';
 import 'package:school_erp_app/core/config/access_modules.dart';
 import 'package:school_erp_app/core/session/auth_session_cubit.dart';
-import 'package:school_erp_app/core/widgets/swipe_up_back_bar.dart';
+import 'package:school_erp_app/core/session/auth_session_state.dart';
+import 'package:school_erp_app/core/session/session.dart';
+import 'package:school_erp_app/core/widgets/app_footer.dart';
 import 'package:school_erp_app/features/auth/data/user_profile.dart';
+import 'package:school_erp_app/features/employee_attendance/bloc/attendance_cubit.dart';
 import 'package:school_erp_app/features/employee_attendance/pages/attendance_page.dart';
+import 'package:school_erp_app/features/employee_attendance/repository/attendance_repository.dart';
 import 'package:school_erp_app/features/home/widgets/access_profile_sheet.dart';
 import 'package:school_erp_app/features/home/widgets/module_grid_card.dart';
 import 'package:school_erp_app/features/home/widgets/portal_drawer.dart';
@@ -19,7 +23,9 @@ enum _WorkflowFilter { all, todo, ongoing, pending }
 /// Starts on the Dashboard view (tasks & active workflows), and tapping the Home button
 /// in the bottom bar switches to the full All Modules grid & search workspace.
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  const HomePage({super.key, this.initialModulesMode = false});
+
+  final bool initialModulesMode;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -29,14 +35,97 @@ class _HomePageState extends State<HomePage> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final TextEditingController _searchController = TextEditingController();
 
-  _HomeMode _mode = _HomeMode.dashboard;
+  late _HomeMode _mode = widget.initialModulesMode ? _HomeMode.modules : _HomeMode.dashboard;
+  AppFooterShellController? _shellController;
+  AttendanceCubit? _attendanceCubit;
+  Session? _attendanceSession;
   _WorkflowFilter _workflowFilter = _WorkflowFilter.all;
   bool _refreshing = false;
   String? _selectedGroupKey;
   String _searchQuery = '';
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final next = AppFooterShellScope.maybeOf(context);
+    if (_shellController != next) {
+      _shellController?.removeListener(_syncFromShell);
+      _shellController = next;
+      _shellController?.addListener(_syncFromShell);
+      if (_shellController != null) {
+        final targetTab =
+            widget.initialModulesMode ? AppFooterTab.home : AppFooterTab.dashboard;
+        if (_shellController!.homeTab != targetTab && _mode == _HomeMode.dashboard) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _syncFromShell();
+          });
+        }
+      }
+    }
+    _syncAttendanceCubit(context.read<AuthSessionCubit>().state);
+  }
+
+  void _syncAttendanceCubit(AuthSessionState auth) {
+    final profile = auth.profile;
+    final session = auth.session;
+    if (profile?.isEmployee != true || session == null) {
+      _attendanceCubit?.close();
+      _attendanceCubit = null;
+      _attendanceSession = null;
+      return;
+    }
+    if (_attendanceCubit == null || _attendanceSession != session) {
+      _attendanceCubit?.close();
+      _attendanceSession = session;
+      _attendanceCubit = AttendanceCubit(
+        context.read<AttendanceRepository>(),
+        session,
+      )..load();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant HomePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialModulesMode != widget.initialModulesMode) {
+      final target = widget.initialModulesMode ? _HomeMode.modules : _HomeMode.dashboard;
+      if (_mode != target) {
+        setState(() {
+          _mode = target;
+          if (_mode == _HomeMode.dashboard) {
+            _searchController.clear();
+            _selectedGroupKey = null;
+            _searchQuery = '';
+          }
+        });
+      }
+      _shellController?.setHomeTab(
+        widget.initialModulesMode ? AppFooterTab.home : AppFooterTab.dashboard,
+      );
+    }
+  }
+
+  void _syncFromShell() {
+    final controller = _shellController;
+    if (controller == null || !mounted) return;
+    final target =
+        controller.homeTab == AppFooterTab.home ? _HomeMode.modules : _HomeMode.dashboard;
+    if (_mode == target) return;
+    setState(() {
+      _mode = target;
+      if (_mode == _HomeMode.dashboard) {
+        _searchController.clear();
+        _selectedGroupKey = null;
+        _searchQuery = '';
+      }
+    });
+  }
+
+  @override
   void dispose() {
+    _shellController?.removeListener(_syncFromShell);
+    _shellController?.setDrawerOpen(false);
+    _attendanceCubit?.close();
     _searchController.dispose();
     super.dispose();
   }
@@ -63,6 +152,12 @@ class _HomePageState extends State<HomePage> {
     switch (item.key) {
       case 'my-fees':
         context.push(AppRoutes.myFees);
+        return;
+      case 'my-payroll':
+        context.push(AppRoutes.myPayroll);
+        return;
+      case 'expense-claims':
+        context.push(AppRoutes.expenseClaims);
         return;
       case 'employee-attendance':
         context.push(AppRoutes.attendance);
@@ -106,6 +201,23 @@ class _HomePageState extends State<HomePage> {
       case 'library':
         context.push(AppRoutes.library);
         return;
+      case 'ptm':
+        context.push(AppRoutes.ptm);
+        return;
+      // Students open their own record; staff still get the permissions sheet below.
+      case 'student-insights' when profile.isStudent:
+        context.push(AppRoutes.myInsights);
+        return;
+      case 'student-portfolio' when profile.isStudent:
+        context.push(AppRoutes.myPortfolio);
+        return;
+      // Staff pick a student first.
+      case 'student-insights':
+        context.push(AppRoutes.studentInsightsPicker);
+        return;
+      case 'student-portfolio':
+        context.push(AppRoutes.studentPortfolioPicker);
+        return;
     }
     final granted = item.grantedPermissions(profile);
     showModalBottomSheet<void>(
@@ -120,7 +232,13 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  /// School users go straight to My Profile. Platform admins have no School profile, so they
+  /// keep the access sheet (roles, refresh and sign out).
   void _openProfileSheet(UserProfile profile) {
+    if (!profile.isPlatformAdmin) {
+      context.push(AppRoutes.myProfile);
+      return;
+    }
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -132,23 +250,6 @@ class _HomePageState extends State<HomePage> {
         onSignOut: () => context.read<AuthSessionCubit>().signOut(),
       ),
     );
-  }
-
-  void _handleTaskbarBack() {
-    if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
-      Navigator.of(context).pop();
-      return;
-    }
-    if (_searchQuery.isNotEmpty) {
-      _searchController.clear();
-      setState(() => _searchQuery = '');
-      return;
-    }
-    if (_selectedGroupKey != null) {
-      setState(() => _selectedGroupKey = null);
-      return;
-    }
-    Navigator.of(context).maybePop();
   }
 
   ModuleEntry? _findByKey(List<AccessModuleGroup> groups, String key) {
@@ -284,6 +385,17 @@ class _HomePageState extends State<HomePage> {
       iconFg: const Color(0xFF1D6242),
     );
     addIfPresent(
+      'expense-claims',
+      title: 'Expense Claims',
+      subtitle: 'Submit & track your own reimbursements',
+      statusLabel: 'Pending',
+      category: _WorkflowFilter.pending,
+      pillBg: const Color(0xFFFDEEE0),
+      pillFg: const Color(0xFF9C5123),
+      iconBg: const Color(0xFFFCE9F0),
+      iconFg: const Color(0xFF8D3256),
+    );
+    addIfPresent(
       'leave-holidays',
       title: 'School Holidays',
       subtitle: 'Official academic holiday calendar',
@@ -315,6 +427,19 @@ class _HomePageState extends State<HomePage> {
       pillFg: const Color(0xFF1D6242),
       iconBg: const Color(0xFFE8F1FD),
       iconFg: const Color(0xFF245494),
+    );
+    addIfPresent(
+      'ptm',
+      title: 'Parent-Teacher Meetings',
+      subtitle: profile.isStudent
+          ? 'Request meetings & ask teachers questions'
+          : 'Respond to requests & review students',
+      statusLabel: 'Ongoing',
+      category: _WorkflowFilter.ongoing,
+      pillBg: const Color(0xFFDDF1E4),
+      pillFg: const Color(0xFF1D6242),
+      iconBg: const Color(0xFFEDE8FA),
+      iconFg: const Color(0xFF523593),
     );
 
     return items;
@@ -360,8 +485,23 @@ class _HomePageState extends State<HomePage> {
         _findByKey(groups, 'leave-requests') ??
         _findByKey(groups, 'leave-holidays');
 
-    return Scaffold(
+    final hasShell = _shellController != null;
+    return BlocListener<AuthSessionCubit, AuthSessionState>(
+      listenWhen: (prev, curr) =>
+          prev.session != curr.session ||
+          prev.profile?.isEmployee != curr.profile?.isEmployee,
+      listener: (_, state) {
+        if (!mounted) return;
+        final previous = _attendanceCubit;
+        _syncAttendanceCubit(state);
+        if (previous != _attendanceCubit) {
+          setState(() {});
+        }
+      },
+      child: Scaffold(
       key: _scaffoldKey,
+      extendBody: true,
+      onDrawerChanged: (open) => _shellController?.setDrawerOpen(open),
       drawer: PortalDrawer(
         profile: profile,
         groups: groups,
@@ -369,6 +509,7 @@ class _HomePageState extends State<HomePage> {
         onSelectGroup: (key) => setState(() {
           _selectedGroupKey = key;
           _mode = _HomeMode.modules;
+          _shellController?.setHomeTab(AppFooterTab.home);
         }),
         onOpenItem: (group, item) => _openModule(context, group, item, profile),
         onSignOut: () => context.read<AuthSessionCubit>().signOut(),
@@ -397,29 +538,38 @@ class _HomePageState extends State<HomePage> {
                 filteredEntries,
               ),
       ),
-      bottomNavigationBar: _HomeBottomBar(
-        isModulesTab: _mode == _HomeMode.modules,
-        hasLeave: leaveShortcut != null,
-        hasMyFeesShortcut: profile.isStudent,
-        onBackDrag: _handleTaskbarBack,
-        onHomeTap: () {
-          setState(() {
-            _mode = _HomeMode.modules;
-          });
-        },
-        onDashboardTap: () {
-          _searchController.clear();
-          setState(() {
-            _mode = _HomeMode.dashboard;
-            _selectedGroupKey = null;
-            _searchQuery = '';
-          });
-        },
-        onLeaveTap: leaveShortcut == null
-            ? null
-            : () => _openModule(context, leaveShortcut.group, leaveShortcut.item, profile),
-        onMyFeesTap: profile.isStudent ? () => context.push(AppRoutes.myFees) : null,
-        onProfileTap: () => _openProfileSheet(profile),
+      bottomNavigationBar: hasShell
+          ? null
+          : AppFooter(
+              activeTab:
+                  _mode == _HomeMode.modules ? AppFooterTab.home : AppFooterTab.dashboard,
+              hasLeave: leaveShortcut != null,
+              hasMyFeesShortcut: profile.isStudent,
+              onHomeTap: () {
+                setState(() {
+                  _mode = _HomeMode.modules;
+                });
+              },
+              onDashboardTap: () {
+                _searchController.clear();
+                setState(() {
+                  _mode = _HomeMode.dashboard;
+                  _selectedGroupKey = null;
+                  _searchQuery = '';
+                });
+              },
+              onLeaveTap: leaveShortcut == null
+                  ? null
+                  : () => _openModule(
+                        context,
+                        leaveShortcut.group,
+                        leaveShortcut.item,
+                        profile,
+                      ),
+              onMyFeesTap:
+                  profile.isStudent ? () => context.push(AppRoutes.myFees) : null,
+              onProfileTap: () => _openProfileSheet(profile),
+            ),
       ),
     );
   }
@@ -451,7 +601,12 @@ class _HomePageState extends State<HomePage> {
       onRefresh: _refresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+        padding: EdgeInsets.fromLTRB(
+          18,
+          12,
+          18,
+          24 + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
           Row(
             children: [
@@ -519,7 +674,10 @@ class _HomePageState extends State<HomePage> {
           ),
           const SizedBox(height: 16),
           if (profile.isEmployee) ...[
-            EmployeePunchCard(key: ValueKey('dash-${profile.employeeId}')),
+            EmployeePunchCard(
+              key: ValueKey('dash-${profile.employeeId}'),
+              cubit: _attendanceCubit,
+            ),
             const SizedBox(height: 16),
           ],
           SingleChildScrollView(
@@ -577,7 +735,10 @@ class _HomePageState extends State<HomePage> {
                   icon: Icons.apps_rounded,
                   label: 'All Modules',
                   value: '${allEntries.length}',
-                  onTap: () => setState(() => _mode = _HomeMode.modules),
+                  onTap: () => setState(() {
+                    _mode = _HomeMode.modules;
+                    _shellController?.setHomeTab(AppFooterTab.home);
+                  }),
                 ),
               ),
               const SizedBox(width: 12),
@@ -612,7 +773,10 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ),
                     TextButton(
-                      onPressed: () => setState(() => _mode = _HomeMode.modules),
+                      onPressed: () => setState(() {
+                        _mode = _HomeMode.modules;
+                        _shellController?.setHomeTab(AppFooterTab.home);
+                      }),
                       style: TextButton.styleFrom(
                         visualDensity: VisualDensity.compact,
                         padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -733,7 +897,12 @@ class _HomePageState extends State<HomePage> {
             onRefresh: _refresh,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                10,
+                16,
+                20 + MediaQuery.paddingOf(context).bottom,
+              ),
               children: [
                 TextField(
                   controller: _searchController,
@@ -768,7 +937,10 @@ class _HomePageState extends State<HomePage> {
                 ),
                 const SizedBox(height: 12),
                 if (profile.isEmployee && _searchQuery.trim().isEmpty && activeGroup == null) ...[
-                  EmployeePunchCard(key: ValueKey(profile.employeeId)),
+                  EmployeePunchCard(
+                    key: ValueKey(profile.employeeId),
+                    cubit: _attendanceCubit,
+                  ),
                   const SizedBox(height: 12),
                 ],
                 _CompactRoleCard(
@@ -1385,163 +1557,4 @@ class _MyFeesQuickCard extends StatelessWidget {
       ),
     );
   }
-}
-
-class _HomeBottomBar extends StatelessWidget {
-  const _HomeBottomBar({
-    required this.isModulesTab,
-    required this.hasLeave,
-    this.hasMyFeesShortcut = false,
-    required this.onBackDrag,
-    required this.onHomeTap,
-    required this.onDashboardTap,
-    required this.onLeaveTap,
-    this.onMyFeesTap,
-    required this.onProfileTap,
-  });
-
-  final bool isModulesTab;
-  final bool hasLeave;
-  final bool hasMyFeesShortcut;
-  final VoidCallback onBackDrag;
-  final VoidCallback onHomeTap;
-  final VoidCallback onDashboardTap;
-  final VoidCallback? onLeaveTap;
-  final VoidCallback? onMyFeesTap;
-  final VoidCallback onProfileTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    final customSchoolTheme = context.select(
-      (AuthSessionCubit c) => !(c.state.activeSchoolTheme?.isDefault ?? true),
-    );
-    final activeBg = customSchoolTheme
-        ? colors.primary
-        : (isDark ? Colors.white : const Color(0xFF181A1F));
-    final activeFg = customSchoolTheme
-        ? colors.onPrimary
-        : (isDark ? Colors.black : Colors.white);
-
-    final items = <_BottomItem>[
-      _BottomItem(
-        icon: isModulesTab ? Icons.home : Icons.home_outlined,
-        label: 'Home',
-        active: isModulesTab,
-        onTap: onHomeTap,
-      ),
-      _BottomItem(
-        icon: !isModulesTab ? Icons.dashboard : Icons.dashboard_outlined,
-        label: 'Dashboard',
-        active: !isModulesTab,
-        onTap: onDashboardTap,
-      ),
-      if (hasMyFeesShortcut && onMyFeesTap != null)
-        _BottomItem(
-          icon: Icons.account_balance_wallet_outlined,
-          label: 'My Fees',
-          active: false,
-          onTap: onMyFeesTap!,
-        )
-      else if (hasLeave && onLeaveTap != null)
-        _BottomItem(
-          icon: Icons.calendar_month_outlined,
-          label: 'Leave',
-          active: false,
-          onTap: onLeaveTap!,
-        ),
-      _BottomItem(
-        icon: Icons.person_outline,
-        label: 'Profile',
-        active: false,
-        onTap: onProfileTap,
-      ),
-    ];
-
-    return SafeArea(
-      top: false,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SwipeUpBackHandle(onBack: onBackDrag),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-            child: Container(
-              height: 58,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              decoration: BoxDecoration(
-                color: isDark ? colors.surfaceContainerLow : Colors.white,
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.6)),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  for (final item in items)
-                    InkWell(
-                      borderRadius: BorderRadius.circular(999),
-                      onTap: item.onTap,
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        padding: EdgeInsets.symmetric(
-                          horizontal: item.active ? 16 : 14,
-                          vertical: 9,
-                        ),
-                        decoration: BoxDecoration(
-                          color: item.active ? activeBg : Colors.transparent,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              item.icon,
-                              size: 20,
-                              color: item.active ? activeFg : colors.onSurfaceVariant,
-                            ),
-                            if (item.active) ...[
-                              const SizedBox(width: 6),
-                              Text(
-                                item.label,
-                                style: theme.textTheme.labelMedium?.copyWith(
-                                  color: activeFg,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BottomItem {
-  const _BottomItem({
-    required this.icon,
-    required this.label,
-    required this.active,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
 }

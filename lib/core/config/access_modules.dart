@@ -13,6 +13,7 @@ class AccessModuleItem {
     this.audience = ModuleAudience.schoolUser,
     this.staffOnly = false,
     this.excludeCentralAdmin = false,
+    this.excludeTeacher = false,
     this.permission,
     this.anyPermissions = const [],
     this.resourcePrefixes = const [],
@@ -25,18 +26,23 @@ class AccessModuleItem {
   final ModuleAudience audience;
   final bool staffOnly;
   final bool excludeCentralAdmin;
+  final bool excludeTeacher;
   final String? permission;
   final List<String> anyPermissions;
 
   /// Resource prefixes (e.g. `students:`) or exact codes used to show granted actions.
   final List<String> resourcePrefixes;
 
+  /// Modules that stay on the website only and are never shown in the app, for any login.
+  static const webOnlyKeys = {'admissions', 'id-cards'};
+
   bool isVisibleTo(UserProfile profile) {
+    if (webOnlyKeys.contains(key)) return false;
     if (key == 'employee-attendance') return profile.isEmployee;
     if (key == 'my-fees') return !profile.isPlatformAdmin && profile.isStudent;
-    if (key == 'teaching-materials') {
-      return !profile.isPlatformAdmin &&
-          (profile.isStudent || profile.hasPermission('teaching_materials:read'));
+    // A student always sees their own Insights and Portfolio; staff still need the permission.
+    if ((key == 'student-insights' || key == 'student-portfolio') && profile.isStudent) {
+      return !profile.isPlatformAdmin;
     }
     if (key == 'leave-holidays') {
       return !profile.isPlatformAdmin &&
@@ -46,6 +52,7 @@ class AccessModuleItem {
     if (audience == ModuleAudience.schoolUser && profile.isPlatformAdmin) return false;
     if (staffOnly && profile.userType.isNotEmpty && !profile.isStaff) return false;
     if (excludeCentralAdmin && profile.isCentralAdmin) return false;
+    if (excludeTeacher && profile.isTeacher && !profile.isCentralAdmin) return false;
     if (permission != null && !profile.hasPermission(permission!)) return false;
     if (anyPermissions.isNotEmpty && !profile.hasAnyPermission(anyPermissions)) return false;
     return true;
@@ -279,6 +286,7 @@ const List<AccessModuleGroup> _moduleCatalog = [
         label: 'My Payroll',
         description: 'View personal payslips and salary details',
         icon: Icons.receipt_long_outlined,
+        staffOnly: true,
         excludeCentralAdmin: true,
         permission: 'payroll:self',
         resourcePrefixes: ['payroll:self'],
@@ -430,6 +438,7 @@ const List<AccessModuleGroup> _moduleCatalog = [
         description: 'GST mapping, Tally export and reconciliation',
         icon: Icons.calculate_outlined,
         staffOnly: true,
+        excludeTeacher: true,
         permission: 'gst:read',
         resourcePrefixes: ['gst:'],
       ),
@@ -453,6 +462,7 @@ const List<AccessModuleGroup> _moduleCatalog = [
         description: 'Fixed assets and consumable inventory',
         icon: Icons.inventory_2_outlined,
         staffOnly: true,
+        excludeTeacher: true,
         permission: 'assets:read',
         resourcePrefixes: ['assets:'],
       ),
@@ -462,6 +472,7 @@ const List<AccessModuleGroup> _moduleCatalog = [
         description: 'Chart of accounts, journal entries and trial balance',
         icon: Icons.menu_book_outlined,
         staffOnly: true,
+        excludeTeacher: true,
         permission: 'ledger:read',
         resourcePrefixes: ['ledger:'],
       ),
@@ -471,6 +482,7 @@ const List<AccessModuleGroup> _moduleCatalog = [
         description: 'Vendors, bills and supplier payments',
         icon: Icons.request_quote_outlined,
         staffOnly: true,
+        excludeTeacher: true,
         permission: 'payables:read',
         resourcePrefixes: ['payables:'],
       ),
@@ -480,6 +492,7 @@ const List<AccessModuleGroup> _moduleCatalog = [
         description: 'TDS deductions, challans and GST returns',
         icon: Icons.gavel_outlined,
         staffOnly: true,
+        excludeTeacher: true,
         permission: 'compliance:read',
         resourcePrefixes: ['compliance:'],
       ),
@@ -543,6 +556,7 @@ const List<AccessModuleGroup> _moduleCatalog = [
         description: 'Curriculum competency standards',
         icon: Icons.fact_check_outlined,
         staffOnly: true,
+        excludeTeacher: true,
         permission: 'standards:read',
         resourcePrefixes: ['standards:'],
       ),
@@ -577,6 +591,7 @@ const List<AccessModuleGroup> _moduleCatalog = [
         label: 'Lesson Planner',
         description: 'Lesson calendar and daily teaching plans',
         icon: Icons.edit_calendar_outlined,
+        staffOnly: true,
         permission: 'lesson_planner:read',
         resourcePrefixes: ['lesson_planner:'],
       ),
@@ -585,8 +600,17 @@ const List<AccessModuleGroup> _moduleCatalog = [
         label: 'Teaching Materials',
         description: 'Class notes, handouts and period study files',
         icon: Icons.folder_copy_outlined,
+        staffOnly: true,
         permission: 'teaching_materials:read',
         resourcePrefixes: ['teaching_materials:'],
+      ),
+      AccessModuleItem(
+        key: 'ptm',
+        label: 'Parent-Teacher Meetings',
+        description: 'Request meetings, ask questions and view teacher feedback',
+        icon: Icons.forum_outlined,
+        permission: 'ptm:read',
+        resourcePrefixes: ['ptm:'],
       ),
     ],
   ),

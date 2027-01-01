@@ -18,12 +18,15 @@ class _Auth extends Fake implements AuthRepository {}
 const _radiusError = 'Outside the office radius of 200 m.';
 
 class _Repo extends Fake implements AttendanceRepository {
+  int fetched = 0;
   int sent = 0;
   bool denied = false;
   bool outside = false;
   bool working = false;
   @override
-  Future<Attendance> fetch(Session session, String? month) async => Attendance({
+  Future<Attendance> fetch(Session session, String? month) async {
+    fetched++;
+    return Attendance({
     'month': '2026-12',
     'today': '2026-12-21',
     'enabled': true,
@@ -38,6 +41,7 @@ class _Repo extends Fake implements AttendanceRepository {
       },
     ],
   });
+  }
   @override
   Future<Position> locate() async {
     if (denied) throw StateError('Denied');
@@ -193,5 +197,93 @@ void main() {
     expect(slides, 0);
     await tester.dragFrom(start, const Offset(264, 0));
     expect(slides, 1);
+  });
+  testWidgets('Standalone EmployeePunchCard stays alive when scrolled away and back', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final auth = AuthSessionCubit(_Auth())
+      ..signedIn(
+        const Session(accessToken: 'test', refreshToken: 'test'),
+        const UserProfile(
+          firstName: 'Test',
+          lastName: 'Staff',
+          email: '',
+          userType: 'STAFF',
+          schoolName: 'School',
+          employeeId: 'E1',
+        ),
+      );
+    addTearDown(auth.close);
+    final repo = _Repo();
+    await tester.pumpWidget(
+      RepositoryProvider<AttendanceRepository>.value(
+        value: repo,
+        child: BlocProvider.value(
+          value: auth,
+          child: MaterialApp(
+            home: Scaffold(
+              body: ListView(
+                children: const [
+                  EmployeePunchCard(),
+                  SizedBox(height: 1600),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(repo.fetched, 1);
+    await tester.drag(find.byType(ListView), const Offset(0, -1400));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView), const Offset(0, 1400));
+    await tester.pumpAndSettle();
+    expect(find.text('Slide to Punch In'), findsOneWidget);
+    expect(repo.fetched, 1);
+  });
+
+  test('Converts UTC punch-in and punch-out times to IST without double shifting', () {
+    final utcData = Attendance({
+      'month': '2026-12',
+      'today': '2026-12-30',
+      'timeZone': 'UTC',
+      'enabled': true,
+      'shift': <String, dynamic>{},
+      'days': [
+        {
+          'date': '2026-12-30',
+          'status': 'P',
+          'sessions': [
+            {'id': 's1', 'in': '12:50', 'out': '12:53', 'minutes': 3},
+            {'id': 's2', 'in': '19:00', 'out': null, 'minutes': 0},
+          ],
+        },
+      ],
+    });
+    expect(utcData.current.sessions[0]['in'], '18:20');
+    expect(utcData.current.sessions[0]['out'], '18:23');
+    expect(utcData.current.sessions[1]['in'], '00:30');
+    expect(utcData.current.sessions[1]['out'], isNull);
+    expect(utcData.current.openId, 's2');
+
+    final istData = Attendance({
+      'month': '2026-12',
+      'today': '2026-12-31',
+      'timeZone': 'Asia/Kolkata',
+      'enabled': true,
+      'shift': <String, dynamic>{},
+      'days': [
+        {
+          'date': '2026-12-31',
+          'status': 'P',
+          'sessions': [
+            {'id': 's3', 'in': '20:17', 'out': '20:18', 'minutes': 1},
+          ],
+        },
+      ],
+    });
+    expect(istData.current.sessions[0]['in'], '20:17');
+    expect(istData.current.sessions[0]['out'], '20:18');
   });
 }

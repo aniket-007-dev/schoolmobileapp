@@ -17,8 +17,29 @@
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="Educript School ERP mobile app">
+
+  <style>
+    .razorpay-container {
+      position: fixed !important;
+      inset: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      max-height: 100dvh !important;
+      z-index: 2147483647 !important;
+    }
+
+    .razorpay-container > iframe.razorpay-checkout-frame:not(.razorpay-mobile-layout) {
+      width: 100% !important;
+      max-width: 100% !important;
+      height: 100% !important;
+      min-height: 100% !important;
+      border: 0 !important;
+      display: block !important;
+    }
+  </style>
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -41,6 +62,7 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
+  <script src="https://checkout.razorpay.com/v1/checkout.js" async></script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

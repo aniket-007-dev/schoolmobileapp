@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:school_erp_app/core/session/auth_session_cubit.dart';
-import 'package:school_erp_app/core/widgets/swipe_up_back_bar.dart';
 import 'package:school_erp_app/features/academics/bloc/academics_cubit.dart';
 import 'package:school_erp_app/features/academics/repository/academics_repository.dart';
 import 'package:school_erp_app/features/academics/widgets/academics_curriculum_tabs.dart';
@@ -37,12 +36,18 @@ class AcademicsPage extends StatelessWidget {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
+    final resolvedInitialTab = profile.isStudent &&
+            (initialTab == AcademicsTab.lessons ||
+                initialTab == AcademicsTab.teachingMaterials)
+        ? AcademicsTab.overview
+        : initialTab;
+
     return BlocProvider(
       create: (context) => AcademicsCubit(
         repository: context.read<AcademicsRepository>(),
         session: session,
         profile: profile,
-        initialTab: initialTab,
+        initialTab: resolvedInitialTab,
       )..loadCurrentTab(),
       child: _AcademicsView(profile: profile),
     );
@@ -134,9 +139,6 @@ class _AcademicsView extends StatelessWidget {
               ),
             ],
           ),
-          bottomNavigationBar: SwipeUpBackBar(
-            onBack: () => Navigator.of(context).maybePop(),
-          ),
         );
       },
     );
@@ -188,7 +190,7 @@ class _AcademicsView extends StatelessWidget {
         const _TabConfig(AcademicsTab.homework, 'Homework', Icons.assignment_outlined),
       if (profile.isStudent || profile.hasPermission('syllabus:read'))
         const _TabConfig(AcademicsTab.syllabus, 'Syllabus', Icons.menu_book_outlined),
-      if (profile.isStudent || profile.hasPermission('lesson_planner:read'))
+      if (!profile.isStudent && profile.hasPermission('lesson_planner:read'))
         const _TabConfig(AcademicsTab.lessons, 'Lesson Plans', Icons.edit_calendar_outlined),
       if (profile.isStudent || profile.hasPermission('exams:read'))
         _TabConfig(
@@ -196,7 +198,7 @@ class _AcademicsView extends StatelessWidget {
           profile.isStudent ? 'My Results' : 'Exams',
           Icons.grading_outlined,
         ),
-      if (profile.isStudent || profile.hasPermission('teaching_materials:read'))
+      if (!profile.isStudent && profile.hasPermission('teaching_materials:read'))
         const _TabConfig(
           AcademicsTab.teachingMaterials,
           'Teaching Materials',

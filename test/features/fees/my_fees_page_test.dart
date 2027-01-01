@@ -356,4 +356,82 @@ void main() {
     );
     expect(find.text('Gateway Unavailable'), findsOneWidget);
   });
+
+  testWidgets('shows error instead of manual signature form when Razorpay script is unavailable', (
+    tester,
+  ) async {
+    final feeRepo = _MockFeeRepository();
+    final launcher = _MockRazorpayLauncher();
+    when(() => launcher.isSupported).thenReturn(true);
+    when(
+      () => launcher.openCheckout(
+        keyId: 'rzp_test_livekey',
+        orderId: 'order_rzp_002',
+        amountPaise: 400000,
+        currency: 'INR',
+        schoolName: 'Subhasgram Vidyalaya',
+        description: 'Fee Payment (ORD-1000)',
+        customerName: 'Ananya Chatterjee',
+        customerEmail: 'ananya@subvid.edu.in',
+        customerPhone: '+919830510001',
+      ),
+    ).thenAnswer(
+      (_) async => const RazorpayCheckoutResult(
+        outcome: RazorpayCheckoutOutcome.unsupported,
+        errorMessage: 'Razorpay Checkout could not load.',
+      ),
+    );
+    when(() => feeRepo.fetchMyFees(session))
+        .thenAnswer((_) async => buildDashboard(paidAmount: 2000, outstanding: 4000));
+    when(
+      () => feeRepo.initiateOnlinePayment(
+        session,
+        assignmentId: 'assign-1',
+        amount: 4000,
+        selectedInstallmentIds: [],
+        selectedItemIds: [],
+      ),
+    ).thenAnswer(
+      (_) async => const OnlineCheckoutSession(
+        transactionId: 'tx-unsup',
+        merchantOrderId: 'ORD-1000',
+        gatewayOrderId: 'order_rzp_002',
+        provider: 'RAZORPAY',
+        environment: 'TEST',
+        amount: 4000,
+        currency: 'INR',
+        checkoutMode: 'PROVIDER_HOSTED',
+        keyId: 'rzp_test_livekey',
+        amountPaise: 400000,
+      ),
+    );
+    when(
+      () => feeRepo.verifyOnlinePayment(
+        session,
+        transactionId: 'tx-unsup',
+        gatewayOrderId: 'order_rzp_002',
+        outcome: 'CANCELLED',
+        failureReason: 'Razorpay Checkout could not load.',
+      ),
+    ).thenAnswer((_) async => const VerifiedPaymentResult(verified: false));
+
+    await tester.pumpWidget(wrapPage(feeRepo: feeRepo, launcher: launcher));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Pay via Razorpay'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Gateway Payment ID'), findsNothing);
+    expect(find.text('Gateway Signature'), findsNothing);
+    expect(find.text('Razorpay Checkout could not load.'), findsOneWidget);
+    verify(
+      () => feeRepo.verifyOnlinePayment(
+        session,
+        transactionId: 'tx-unsup',
+        gatewayOrderId: 'order_rzp_002',
+        outcome: 'CANCELLED',
+        failureReason: 'Razorpay Checkout could not load.',
+      ),
+    ).called(1);
+  });
 }

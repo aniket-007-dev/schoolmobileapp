@@ -27,7 +27,12 @@ class AcademicsOverviewTab extends StatelessWidget {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        12,
+        16,
+        24 + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         Container(
           decoration: BoxDecoration(
@@ -163,7 +168,7 @@ class AcademicsOverviewTab extends StatelessWidget {
                 label: 'Syllabus',
                 onTap: () => onSelectTab(AcademicsTab.syllabus),
               ),
-            if (profile.isStudent || profile.hasPermission('lesson_planner:read'))
+            if (!profile.isStudent && profile.hasPermission('lesson_planner:read'))
               _HubShortcutChip(
                 icon: Icons.edit_calendar_outlined,
                 label: 'Lesson Plans',
@@ -175,7 +180,7 @@ class AcademicsOverviewTab extends StatelessWidget {
                 label: profile.isStudent ? 'My Results' : 'Exams',
                 onTap: () => onSelectTab(AcademicsTab.exams),
               ),
-            if (profile.isStudent || profile.hasPermission('teaching_materials:read'))
+            if (!profile.isStudent && profile.hasPermission('teaching_materials:read'))
               _HubShortcutChip(
                 icon: Icons.folder_copy_outlined,
                 label: 'Teaching Materials',

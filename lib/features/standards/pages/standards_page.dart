@@ -3,7 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:school_erp_app/core/network/api_exception.dart';
 import 'package:school_erp_app/core/session/auth_session_cubit.dart';
 import 'package:school_erp_app/core/session/session.dart';
-import 'package:school_erp_app/core/widgets/swipe_up_back_bar.dart';
 import 'package:school_erp_app/features/standards/data/standard_models.dart';
 import 'package:school_erp_app/features/standards/repository/standards_repository.dart';
 
@@ -209,7 +208,12 @@ class _StandardsPageState extends State<StandardsPage> {
         onRefresh: _load,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            12,
+            16,
+            88 + MediaQuery.paddingOf(context).bottom,
+          ),
           children: [
             Row(
               children: [
@@ -368,7 +372,6 @@ class _StandardsPageState extends State<StandardsPage> {
           ],
         ),
       ),
-      bottomNavigationBar: SwipeUpBackBar(onBack: () => Navigator.of(context).maybePop()),
     );
   }
 }

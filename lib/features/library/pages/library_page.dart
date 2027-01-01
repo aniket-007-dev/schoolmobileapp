@@ -3,7 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:school_erp_app/core/network/api_exception.dart';
 import 'package:school_erp_app/core/session/auth_session_cubit.dart';
 import 'package:school_erp_app/core/session/session.dart';
-import 'package:school_erp_app/core/widgets/swipe_up_back_bar.dart';
 import 'package:school_erp_app/features/library/data/library_models.dart';
 import 'package:school_erp_app/features/library/repository/library_repository.dart';
 
@@ -44,6 +43,10 @@ class _LibraryPageState extends State<LibraryPage> {
   @override
   void initState() {
     super.initState();
+    final profile = context.read<AuthSessionCubit>().state.profile;
+    final canScan = profile?.isCentralAdmin == true ||
+        (profile?.hasAnyPermission(const ['library:catalog', 'library:circulate']) ?? false);
+    _tab = canScan ? _LibraryTab.scan : _LibraryTab.circulation;
     _load();
   }
 
@@ -683,9 +686,25 @@ class _LibraryPageState extends State<LibraryPage> {
   @override
   Widget build(BuildContext context) {
     final profile = context.select((AuthSessionCubit c) => c.state.profile);
-    final canCatalog = profile?.hasPermission('library:catalog') ?? false;
-    final canCirculate = profile?.hasPermission('library:circulate') ?? false;
-    final canConfigure = profile?.hasPermission('library:configure') ?? false;
+    final isCentralAdmin = profile?.isCentralAdmin ?? false;
+    final canCatalog = isCentralAdmin || (profile?.hasPermission('library:catalog') ?? false);
+    final canCirculate = isCentralAdmin || (profile?.hasPermission('library:circulate') ?? false);
+    final canConfigure = isCentralAdmin || (profile?.hasPermission('library:configure') ?? false);
+    final canScan = canCatalog || canCirculate;
+    final canManageLibrary = canCatalog || canCirculate || canConfigure;
+    final availableTabs = [
+      if (canScan) (_LibraryTab.scan, 'Scan Desk', Icons.qr_code_scanner_outlined),
+      if (!canManageLibrary)
+        (_LibraryTab.circulation, 'My Books', Icons.sync_alt_outlined),
+      (_LibraryTab.catalog, 'Catalog', Icons.menu_book_outlined),
+      if (canManageLibrary)
+        (_LibraryTab.circulation, 'Circulation', Icons.sync_alt_outlined),
+      if (canManageLibrary) (_LibraryTab.members, 'Members', Icons.badge_outlined),
+      if (canCirculate) (_LibraryTab.reservations, 'Reservations', Icons.bookmark_added_outlined),
+    ];
+    final activeTab = availableTabs.any((entry) => entry.$1 == _tab)
+        ? _tab
+        : availableTabs.first.$1;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
 
@@ -711,7 +730,12 @@ class _LibraryPageState extends State<LibraryPage> {
         onRefresh: _load,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            12,
+            16,
+            88 + MediaQuery.paddingOf(context).bottom,
+          ),
           children: [
             Row(
               children: [
@@ -729,17 +753,11 @@ class _LibraryPageState extends State<LibraryPage> {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  for (final entry in [
-                    (_LibraryTab.scan, 'Scan Desk', Icons.qr_code_scanner_outlined),
-                    (_LibraryTab.catalog, 'Catalog', Icons.menu_book_outlined),
-                    (_LibraryTab.circulation, 'Circulation', Icons.sync_alt_outlined),
-                    (_LibraryTab.members, 'Members', Icons.badge_outlined),
-                    (_LibraryTab.reservations, 'Reservations', Icons.bookmark_added_outlined),
-                  ]) ...[
+                  for (final entry in availableTabs) ...[
                     ChoiceChip(
                       avatar: Icon(entry.$3, size: 16),
                       label: Text(entry.$2),
-                      selected: _tab == entry.$1,
+                      selected: activeTab == entry.$1,
                       onSelected: (_) {
                         setState(() => _tab = entry.$1);
                         _load();
@@ -771,11 +789,10 @@ class _LibraryPageState extends State<LibraryPage> {
                 ),
               )
             else
-              _buildTabBody(theme, colors, canCatalog, canCirculate),
+              _buildTabBody(theme, colors, activeTab, canCatalog, canCirculate, canManageLibrary),
           ],
         ),
       ),
-      bottomNavigationBar: SwipeUpBackBar(onBack: () => Navigator.of(context).maybePop()),
     );
   }
 
@@ -803,10 +820,12 @@ class _LibraryPageState extends State<LibraryPage> {
   Widget _buildTabBody(
     ThemeData theme,
     ColorScheme colors,
+    _LibraryTab activeTab,
     bool canCatalog,
     bool canCirculate,
+    bool canManageLibrary,
   ) {
-    switch (_tab) {
+    switch (activeTab) {
       case _LibraryTab.scan:
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -930,7 +949,9 @@ class _LibraryPageState extends State<LibraryPage> {
             TextField(
               controller: _loanSearchCtrl,
               decoration: InputDecoration(
-                hintText: 'Search issue no, book, borrower or accession',
+                hintText: canManageLibrary
+                    ? 'Search issue no, book, borrower or accession'
+                    : 'Search my books by issue no, title or accession',
                 prefixIcon: const Icon(Icons.search),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 isDense: true,
@@ -939,7 +960,17 @@ class _LibraryPageState extends State<LibraryPage> {
             ),
             const SizedBox(height: 10),
             if (_loans.isEmpty)
-              const Card(elevation: 0, child: Padding(padding: EdgeInsets.all(24), child: Text('No circulation loans found.')))
+              Card(
+                elevation: 0,
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(
+                    canManageLibrary
+                        ? 'No circulation loans found.'
+                        : 'No books issued to you yet.',
+                  ),
+                ),
+              )
             else
               for (final loan in _loans)
                 Card(
@@ -973,7 +1004,9 @@ class _LibraryPageState extends State<LibraryPage> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '${loan.borrowerName} (${loan.borrowerCode}) · ${loan.accessionNumber} · Due ${loan.dueDate}',
+                          canManageLibrary
+                              ? '${loan.borrowerName} (${loan.borrowerCode}) · ${loan.accessionNumber} · Due ${loan.dueDate}'
+                              : '${loan.accessionNumber} · Due ${loan.dueDate}',
                           style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
                         ),
                         if (loan.outstandingFine > 0) ...[

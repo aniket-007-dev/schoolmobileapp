@@ -316,6 +316,27 @@ class MyFeesCubit extends Cubit<MyFeesState> {
           );
           await load(silent: true);
           return;
+        } else if (result.outcome == RazorpayCheckoutOutcome.unsupported) {
+          try {
+            await _repository.verifyOnlinePayment(
+              _session,
+              transactionId: checkout.transactionId,
+              gatewayOrderId: checkout.gatewayOrderId,
+              outcome: 'CANCELLED',
+              failureReason: result.errorMessage,
+            );
+          } catch (_) {
+            // Keep the checkout load error visible even if cleanup fails.
+          }
+          emit(
+            state.copyWith(
+              submitting: false,
+              noticeMessage: result.errorMessage.isNotEmpty
+                  ? result.errorMessage
+                  : 'Razorpay Checkout could not open on this device. Please retry.',
+            ),
+          );
+          return;
         }
       }
 

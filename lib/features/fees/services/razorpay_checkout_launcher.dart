@@ -3,28 +3,16 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 
-enum RazorpayCheckoutOutcome { success, failed, cancelled, unsupported }
+import 'razorpay_checkout_stub.dart'
+    if (dart.library.js_interop) 'razorpay_checkout_web.dart';
+import 'razorpay_checkout_types.dart';
 
-class RazorpayCheckoutResult {
-  const RazorpayCheckoutResult({
-    required this.outcome,
-    this.paymentId = '',
-    this.orderId = '',
-    this.signature = '',
-    this.errorMessage = '',
-  });
+export 'razorpay_checkout_types.dart';
 
-  final RazorpayCheckoutOutcome outcome;
-  final String paymentId;
-  final String orderId;
-  final String signature;
-  final String errorMessage;
-}
-
-/// Thin wrapper over `razorpay_flutter` so mobile native checkout can be swapped or mocked in tests
-/// and gracefully reports `unsupported` on Flutter Web.
+/// Launches Razorpay Checkout natively on Android/iOS via `razorpay_flutter`
+/// and via `https://checkout.razorpay.com/v1/checkout.js` on Flutter Web.
 class RazorpayCheckoutLauncher {
-  bool get isSupported => !kIsWeb;
+  bool get isSupported => !kIsWeb || isRazorpayWebSupported;
 
   Future<RazorpayCheckoutResult> openCheckout({
     required String keyId,
@@ -37,10 +25,17 @@ class RazorpayCheckoutLauncher {
     String customerEmail = '',
     String customerPhone = '',
   }) async {
-    if (!isSupported) {
-      return const RazorpayCheckoutResult(
-        outcome: RazorpayCheckoutOutcome.unsupported,
-        errorMessage: 'Native Razorpay checkout is available on Android/iOS devices.',
+    if (kIsWeb) {
+      return openRazorpayWebCheckout(
+        keyId: keyId,
+        orderId: orderId,
+        amountPaise: amountPaise,
+        currency: currency,
+        schoolName: schoolName,
+        description: description,
+        customerName: customerName,
+        customerEmail: customerEmail,
+        customerPhone: customerPhone,
       );
     }
 
